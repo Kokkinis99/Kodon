@@ -184,7 +184,7 @@ const swipe = await front();
 await glide(swipe.x - 40, swipe.y, 380);
 await at(21100);
 await page.mouse.down();
-await glide(swipe.x + 220, swipe.y + 6, 200);
+await glide(swipe.x + 150, swipe.y + 4, 300);
 await page.mouse.up();
 
 // 10. Or pop it

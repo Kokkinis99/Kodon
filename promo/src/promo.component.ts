@@ -54,7 +54,7 @@ interface Caption {
       @if (outro()) {
         <div class="outro">
           <h2 class="outro-word">Kōdon</h2>
-          <p class="outro-line">Sonner-style toasts for Angular, on ng-primitives.</p>
+          <p class="outro-line">Sonner-style toasts for Angular. No dependencies.</p>
           <p class="outro-line soft">Copy the files. Own the code.</p>
           <span class="outro-url">kodon.kokkin.is</span>
         </div>

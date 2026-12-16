@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 - 2026-12-17
+
+New README, npm description and promo video. The toasts are the same as in 0.5.0, so there's nothing to update.
+
 ## 0.5.0 - 2026-12-17
 
 - No more dependencies. Kōdon does its own stacking, swiping and keyboard focus now, instead of through ng-primitives, and has its icons built in. `ng add kodon` installs nothing but the files, and in a new app they come to about 13 kB compressed instead of 45.

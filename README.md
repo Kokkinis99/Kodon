@@ -226,7 +226,7 @@ Exits run through the Web Animations API, so a toast is only removed once its an
 
 Dialogs open in the browser's top layer, where no `z-index` can reach them. While one is open, the toasts join it there as a popover. A modal `<dialog>` also makes the rest of the page inert, so the toasts move inside it and come back out when it closes.
 
-Inspired by [Sonner](https://sonner.emilkowal.ski/) by Emil Kowalski. Until 0.5.0 Kōdon was built on [ng-primitives](https://ng-primitives.mintlify.app/), and it still swipes and handles the keyboard the way ng-primitives does.
+Inspired by [Sonner](https://sonner.emilkowal.ski/) by Emil Kowalski, and by the toasts in [ng-primitives](https://ng-primitives.mintlify.app/).
 
 ---
 

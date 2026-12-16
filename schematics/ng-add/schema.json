@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "$id": "KodonNgAdd",
+  "title": "ng add kodon",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project to add Kōdon to.",
+      "$default": { "$source": "projectName" }
+    },
+    "path": {
+      "type": "string",
+      "description": "The folder for Kōdon's files, from the workspace root. By default, a kodon folder inside the app."
+    },
+    "overwrite": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also replace the files you've changed."
+    }
+  },
+  "additionalProperties": false
+}

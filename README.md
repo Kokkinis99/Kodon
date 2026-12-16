@@ -12,32 +12,34 @@ Live demo: [kodon.kokkin.is](https://kodon.kokkin.is)
 
 ---
 
-## Usage
-
-This is a copy-paste library, not an npm package. Copy the files, own the code.
-
-### 1. Install peer dependencies
+## Install
 
 ```bash
-npm install ng-primitives @lucide/angular
+ng add kodon
 ```
 
-### 2. Copy these files into your project
+It copies five files into `src/app/kodon`, installs [ng-primitives](https://ng-primitives.mintlify.app/) and `@lucide/angular`, and adds `provideKodonToast()` to your app config. Kōdon itself doesn't stay in your `package.json`: the files are yours to change. Works with Angular 21 and 22.
 
-- [`toast.component.ts`](src/lib/toast.component.ts)
-- [`toast.service.ts`](src/lib/toast.service.ts)
-- [`provide-toast.ts`](src/lib/provide-toast.ts)
-- [`toast.component.scss`](src/lib/toast.component.scss)
-- [`_toast-visuals.scss`](src/lib/_toast-visuals.scss)
+For another folder, add `--path src/app/shared/kodon`.
 
-### 3. Wire it up
+To update, run `ng add kodon` again. Your changes are safe: if a new version touches a file you've edited, it stops and tells you which. To take the new version anyway, commit your work and add `--overwrite`. Your edits will be in the git diff, ready to put back.
 
-```typescript
-// app.config.ts
-provideKodonToast({ placement: 'bottom-end' })
-```
+<details>
+<summary>Or do it by hand</summary>
 
-### 4. Use it
+1. Copy these files into one folder: [`toast.component.ts`](src/lib/toast.component.ts), [`toast.service.ts`](src/lib/toast.service.ts), [`provide-toast.ts`](src/lib/provide-toast.ts), [`toast.component.scss`](src/lib/toast.component.scss) and [`_toast-visuals.scss`](src/lib/_toast-visuals.scss).
+
+2. Install what they need. On Angular 21, install `@angular/cdk@21` with them, or npm picks version 22 and stops with a conflict.
+
+   ```bash
+   npm install ng-primitives @lucide/angular
+   ```
+
+3. Add `provideKodonToast()` to the providers in your app config.
+
+</details>
+
+## Usage
 
 ```typescript
 toast = inject(KodonToast)

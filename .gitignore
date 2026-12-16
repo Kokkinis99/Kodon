@@ -25,3 +25,6 @@ npm-debug.log*
 # Temp
 tmp/
 promo-dist/
+
+# Written by scripts/releases.mjs when publishing
+schematics/ng-add/releases.json

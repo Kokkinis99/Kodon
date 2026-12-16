@@ -149,7 +149,9 @@ const INHERITED = ['font-family', 'font-size', 'font-style', 'font-weight', 'let
       }
     </div>
   `,
-  styleUrl: './toast.component.scss',
+  // Two files, because Angular limits the size of each. New apps warn at 4 kB, and the build
+  // fails at 8 kB, or at 4 kB in projects that began with an older Angular.
+  styleUrls: ['./_toast-visuals.scss', './toast.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class KodonToastComponent implements OnInit, OnDestroy {

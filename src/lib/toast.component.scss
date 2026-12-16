@@ -29,8 +29,14 @@
   // Nor does it flash a square over × when that's tapped.
   -webkit-tap-highlight-color: transparent;
 
-  // Transition for when toasts beyond maxToasts become visible
-  transition: opacity var(--kodon-move);
+  // Cuts nothing off. Some folded toasts have a tighter shape (see below), and keep it until
+  // they're nearly back in place.
+  clip-path: inset(-100vmax);
+
+  // Opacity is for when toasts beyond maxToasts become visible
+  transition:
+    opacity var(--kodon-move),
+    clip-path 0s calc(var(--kodon-toast-duration) / 2);
 
   // Bottom placements sit clear of the home indicator on phones
   // (the inset is only non-zero with viewport-fit=cover).
@@ -91,6 +97,7 @@
   isolation: isolate;
 
   will-change: transform, opacity;
+  transform-origin: center calc(50% + 50% * var(--kodon-y)); // the edge the stack grows from
 
   transition:
     transform var(--kodon-move),
@@ -103,32 +110,24 @@
   }
 }
 
-// The card itself: background, border and shadow. It lives on a layer of its own so a
-// collapsed toast can take the front toast's height without changing its real height,
-// which places the toasts behind it when the stack expands.
+// The card itself: background, border and shadow.
 .kodon-toast-content::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: auto -1px -1px;
-  height: calc(100% + 2px);
+  inset: -1px;
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: inherit;
   box-shadow: 0 4px 10px 0 rgba(10, 10, 10, 0.05);
   pointer-events: auto;
   transition:
-    height var(--kodon-move),
     background-color 200ms ease,
     border-color 200ms ease;
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
-}
-
-:host[data-position-y='top'] .kodon-toast-content::before {
-  inset: -1px -1px auto;
 }
 
 // The content fades in and out as a toast moves to and from the back of the stack.
@@ -158,36 +157,45 @@
   transform: translateY(calc(100% * var(--kodon-y)));
 }
 
-// Toasts behind the front one scale around the middle of the card as drawn, which for a
-// collapsed toast is the front toast's height, not its own.
-:host[data-front='false'] .kodon-toast-content {
-  transform-origin: center calc(100% - var(--kodon-front-height) / 2);
-}
+// Folded, a toast behind the front one peeks out, a little smaller for each step back. A taller
+// one hangs lower behind it, so that every edge peeks out as far, and the end that would stick
+// out past the stack is cut off. Moving is all it does: a phone saving power redraws heights
+// only half as often as movement, and the edge would shake.
+:host[data-front='false'][data-expanded='false'] {
+  --scale: calc(1 - var(--kodon-behind) * 0.05);
+  // How far it moves, where 100% is its own height. Past 0 it sticks out.
+  --shift: calc(
+    var(--scale) * 100% - (1 + var(--scale)) / 2 * var(--kodon-front-height) - var(--kodon-behind) * var(--kodon-toast-peek)
+  );
+  --cut: min(0px, var(--shift) * 1000);
 
-:host[data-position-y='top'][data-front='false'] .kodon-toast-content {
-  transform-origin: center calc(var(--kodon-front-height) / 2);
-}
+  clip-path: inset(-100vmax -100vmax var(--cut));
+  transition:
+    opacity var(--kodon-move),
+    clip-path 0s;
 
-// Collapsed, a toast behind the front one peeks out, a little smaller for each step back. It's
-// drawn at the front toast's height with its content hidden, so a taller one doesn't stick out.
-:host[data-front='false'][data-expanded='false'] .kodon-toast-content {
-  transform:
-    translateY(calc(var(--kodon-behind) * var(--kodon-toast-peek) * -1 * var(--kodon-y)))
-    scale(calc(1 - var(--kodon-behind) * 0.05));
-  pointer-events: none;
-
-  &::before {
-    height: var(--kodon-front-height);
+  .kodon-toast-content {
+    transform: translateY(calc(var(--shift) * var(--kodon-y))) scale(var(--scale));
+    pointer-events: none;
   }
 
-  > * {
+  .kodon-toast-content > * {
     opacity: 0;
   }
 }
 
+:host[data-position-y='top'][data-front='false'][data-expanded='false'] {
+  clip-path: inset(var(--cut) -100vmax -100vmax);
+}
+
 // When expanded (hover), show full stack
-:host[data-front='false'][data-expanded='true'] .kodon-toast-content {
-  transform: translateY(calc(var(--kodon-offset) * -1 * var(--kodon-y))) scale(1);
+:host[data-front='false'][data-expanded='true'] {
+  // The tighter shape can stay until it's there. Any change before that makes iPhones skip.
+  transition-delay: 0s, calc(var(--kodon-toast-duration) + 50ms);
+
+  .kodon-toast-content {
+    transform: translateY(calc(var(--kodon-offset) * -1 * var(--kodon-y))) scale(1);
+  }
 }
 
 // =============================================================================
@@ -195,9 +203,10 @@
 // =============================================================================
 //
 // The exit animation runs on the host, through the Web Animations API in KodonToastComponent.
-// The content's own transitions stop meanwhile, so the two don't fight.
-:host[data-exit] .kodon-toast-content {
-  transition: none;
+// The toast is still there for a moment after that, and the next one's × may be right under it.
+:host[data-exit],
+:host[data-exit] .kodon-toast-content::before {
+  pointer-events: none;
 }
 
 // =============================================================================

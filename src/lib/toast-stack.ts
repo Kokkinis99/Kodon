@@ -117,6 +117,16 @@ export class KodonToastStack {
   }
 
   /**
+   * Takes the toasts that have left off the page, together, once the last of them is out of
+   * sight. Someone closing them quickly would see the rest skip each time one is taken away.
+   */
+  sweep(): void {
+    const leaving = this.toasts().filter(toast => toast.leaving());
+    if (!leaving.every(toast => toast.hasLeft)) return;
+    for (const toast of leaving) toast.context.remove();
+  }
+
+  /**
    * Keeps an open stack open for a moment, though the pointer may be outside it. A toast that
    * leaves or springs back moves out from under the pointer, and folding the stack right then
    * would pull the rest away from someone closing them one by one.

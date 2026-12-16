@@ -143,7 +143,7 @@ export class KodonToast {
     return this._handle(id);
   }
 
-  private _create(context: Omit<KodonToastContext, 'onGone'>): KodonToastComponent {
+  private _create(context: Omit<KodonToastContext, 'remove'>): KodonToastComponent {
     // Asked for only now, so an ErrorHandler can inject KodonToast: ApplicationRef needs it too.
     const app = this._injector.get(ApplicationRef);
     // Outside Angular's zone: a swipe would run change detection on every movement.
@@ -151,7 +151,7 @@ export class KodonToast {
       const ref: ComponentRef<KodonToastComponent> = createComponent(KodonToastComponent, {
         environmentInjector: app.injector,
         elementInjector: Injector.create({
-          providers: [{ provide: KODON_TOAST_CONTEXT, useValue: { ...context, onGone: () => ref.destroy() } }]
+          providers: [{ provide: KODON_TOAST_CONTEXT, useValue: { ...context, remove: () => ref.destroy() } }]
         })
       });
       context.stack.add(ref.instance);

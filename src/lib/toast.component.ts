@@ -39,10 +39,10 @@ export interface KodonToastContext {
   id: string;
   state: Signal<KodonToastState>;
   stack: KodonToastStack;
-  /** @internal The toast is leaving, and can't be updated any more. */
+  /** @internal Called when it starts to leave. It can't be updated any more. */
   onLeave(): void;
-  /** @internal It has left, and can come off the page. */
-  onGone(): void;
+  /** @internal Takes it off the page. */
+  remove(): void;
 }
 
 /** @internal */
@@ -53,6 +53,12 @@ interface KodonSwipe {
   axis: 'x' | 'y';
   distance: number;
 }
+
+/**
+ * How long a toast takes to leave, in ms. It's out of sight sooner, but the others need 350 ms
+ * to close up, and if it comes off the page before that, they skip on iPhones.
+ */
+const EXIT = 400;
 
 /** The longest setTimeout can wait, about 24 days. Anything over that, like Infinity, fires at once. */
 const LONGEST = 2 ** 31 - 1;
@@ -200,6 +206,9 @@ export class KodonToastComponent implements OnDestroy {
   /** @internal True once it has started to leave, by timing out, × or a swipe. */
   public readonly leaving = signal(false);
 
+  /** @internal Out of sight, and waiting for the stack to take it off the page. */
+  public hasLeft = false;
+
   /**
    * The toasts in front of it, newest first. Its whole place in the stack follows from these.
    * One that's leaving no longer counts, so the rest close up right away. It stays put itself.
@@ -327,9 +336,11 @@ export class KodonToastComponent implements OnDestroy {
     if (press.button === 2 || this.held() || this.leaving()) return;
     this.held.set(true);
 
-    // Pressing × isn't the start of a swipe, nor is a link or a button in your own icon.
+    // Pressing × isn't the start of a swipe, nor is a link or a button in your own icon, or the
+    // edge of a toast that's folded away behind another.
     const target = press.target as Element;
-    const canSwipe = !target.closest(CONTROLS);
+    const isFolded = this.ahead().length > 0 && !this.stack.expanded();
+    const canSwipe = !isFolded && !target.closest(CONTROLS);
     this.swiping.set(canSwipe);
 
     const directions = getSwipeDirections(this.stack.placement);
@@ -416,67 +427,62 @@ export class KodonToastComponent implements OnDestroy {
     this.stack.linger(600);
 
     // A hidden tab saves its animations for when you're back, and then it should already be gone.
-    const isSeen = this._isSeen() && !this._document.hidden;
-    const animation = isSeen ? this._animateExit(exit) : undefined;
-    const onGone = () => this.context.onGone();
-    Promise.resolve(animation?.finished).then(onGone, onGone);
+    if (!this._isSeen() || this._document.hidden) {
+      queueMicrotask(() => this.context.remove());
+      return;
+    }
+    const onFinish = () => {
+      this.hasLeft = true;
+      this.stack.sweep();
+    };
+    this._animateExit(exit).finished.then(onFinish, onFinish);
   }
 
   private _animateExit(exit: KodonToastExit | KodonSwipe): Animation {
-    const el = this.element;
+    const play = (frames: Keyframe[]) => this.element.animate(frames, { duration: EXIT, fill: 'forwards' });
+    /** When a frame comes, in ms. The last one is held until the end. */
+    const at = (ms: number) => ms / EXIT;
+
     // With reduced motion, every exit is a plain fade.
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const fade = [{ opacity: 1 }, { opacity: 0 }];
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return play([{ opacity: 1 }, { opacity: 0, offset: at(150) }, { opacity: 0 }]);
+    }
 
     if (typeof exit === 'object') {
       const move = `translate${exit.axis.toUpperCase()}`;
-      return el.animate(
-        still
-          ? fade
-          : [
-              { transform: `${move}(0)`, opacity: 1 },
-              { transform: `${move}(${exit.distance}px)`, opacity: 0 }
-            ],
-        { duration: still ? 150 : 250, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', fill: 'forwards' }
-      );
+      const gone = { transform: `${move}(${exit.distance}px)`, opacity: 0 };
+      return play([
+        { transform: `${move}(0)`, opacity: 1, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' },
+        { ...gone, offset: at(250) },
+        gone
+      ]);
     }
 
     if (exit === 'pop') {
-      // Swells a little, then shrinks into its centre as it fades.
-      return el.animate(
-        still
-          ? fade
-          : [
-              {
-                transform: 'scale(1)',
-                opacity: 1,
-                filter: 'blur(0px)',
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-              },
-              {
-                transform: 'scale(1.02)',
-                opacity: 1,
-                filter: 'blur(0px)', // sharp until it starts to shrink
-                offset: 0.3,
-                easing: 'cubic-bezier(0.55, 0, 1, 0.45)'
-              },
-              { transform: 'scale(0.5)', opacity: 0, filter: 'blur(1px)' }
-            ],
-        { duration: still ? 150 : 180, fill: 'forwards' }
-      );
+      // Swells a little, then shrinks into its centre as it fades, sharp until it starts to shrink.
+      const gone = { transform: 'scale(0.5)', opacity: 0, filter: 'blur(1px)' };
+      return play([
+        { transform: 'scale(1)', opacity: 1, filter: 'blur(0px)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        {
+          transform: 'scale(1.02)',
+          opacity: 1,
+          filter: 'blur(0px)',
+          offset: at(54),
+          easing: 'cubic-bezier(0.55, 0, 1, 0.45)'
+        },
+        { ...gone, offset: at(180) },
+        gone
+      ]);
     }
 
     // Out the way it came in: down for bottom placements, up for top ones.
     const away = this.stack.placement.startsWith('top') ? '-110%' : '110%';
-    return el.animate(
-      still
-        ? fade
-        : [
-            { transform: 'translateY(0)', opacity: 1, filter: 'blur(0px)' },
-            { transform: `translateY(${away})`, opacity: 0, filter: 'blur(2px)' }
-          ],
-      { duration: 350, easing: 'cubic-bezier(0.165, 0.84, 0.44, 1)', fill: 'forwards' }
-    );
+    const gone = { transform: `translateY(${away})`, opacity: 0, filter: 'blur(2px)' };
+    return play([
+      { transform: 'translateY(0)', opacity: 1, filter: 'blur(0px)', easing: 'cubic-bezier(0.165, 0.84, 0.44, 1)' },
+      { ...gone, offset: at(350) },
+      gone
+    ]);
   }
 
   private _bump(): void {

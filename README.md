@@ -216,7 +216,7 @@ Adjust them in `toast.component.scss`:
 
 ## How it works
 
-Toasts of different heights stack cleanly. Collapsed, every toast behind the front one is drawn at the front toast's height with its content hidden, so a long message never sticks out of the stack. Its real height is kept for when the stack expands.
+Toasts of different heights stack cleanly. Folded, a taller toast hangs lower behind the front one, and the end that would stick out is cut off, so every edge peeks out by the same amount. Toasts only ever move, scale and fade, which a phone can draw at full speed even in Low Power Mode.
 
 The animations use CSS transitions, not keyframes, so they can be interrupted mid-flight. If a new toast arrives while another is still entering, that one carries on from where it is instead of restarting.
 

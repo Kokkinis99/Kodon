@@ -43,9 +43,12 @@
     inset: -10px;
   }
 
-  &:hover {
-    opacity: 1;
-    background-color: var(--kodon-toast-close-hover-bg, rgba(0, 0, 0, 0.08));
+  // A phone would leave the × that moves in under your finger looking hovered.
+  @media (hover: hover) {
+    &:hover {
+      opacity: 1;
+      background-color: var(--kodon-toast-close-hover-bg, rgba(0, 0, 0, 0.08));
+    }
   }
 
   &:focus-visible {

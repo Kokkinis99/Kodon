@@ -29,10 +29,10 @@ To update, run `ng add kodon` again. Your changes are safe: if a new version tou
 
 1. Copy these files into one folder: [`toast.component.ts`](src/lib/toast.component.ts), [`toast.service.ts`](src/lib/toast.service.ts), [`provide-toast.ts`](src/lib/provide-toast.ts), [`toast.component.scss`](src/lib/toast.component.scss) and [`_toast-visuals.scss`](src/lib/_toast-visuals.scss).
 
-2. Install what they need. On Angular 21, install `@angular/cdk@21` with them, or npm picks version 22 and stops with a conflict.
+2. Install what they need, with the CDK for your version of Angular, 21 or 22:
 
    ```bash
-   npm install ng-primitives @lucide/angular
+   npm install ng-primitives @lucide/angular @angular/cdk@22
    ```
 
 3. Add `provideKodonToast()` to the providers in your app config.
@@ -222,7 +222,7 @@ Toasts of different heights stack cleanly. Collapsed, every toast behind the fro
 
 The animations use CSS transitions, not keyframes, so they can be interrupted mid-flight. If a new toast arrives while another is still entering, that one carries on from where it is instead of restarting.
 
-A toast that times out slides down and away. One closed with × pops: it swells a little, then shrinks into its centre. With reduced motion, both are a plain fade.
+A toast that times out slides down and away. One closed with × pops: it swells a little, then shrinks into its centre. A swiped one carries on the way you sent it, at the speed of your finger, and fades. With reduced motion, they all just fade.
 
 Exit runs via the Web Animations API so the animation can complete before the DOM node is removed. A container-level pointer guard keeps the stack expanded during swipe gestures and exit animations.
 

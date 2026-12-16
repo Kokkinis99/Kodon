@@ -222,7 +222,7 @@ The animations use CSS transitions, not keyframes, so they can be interrupted mi
 
 A toast that times out slides down and away. One closed with × pops: it swells a little, then shrinks into its centre. A swiped one carries on the way you sent it, at the speed of your finger, and fades. With reduced motion, they all just fade.
 
-Exits run through the Web Animations API, so a toast is only removed once its animation is over. An open stack stays open while a toast is swiped or leaves, even if the pointer ends up outside it.
+Exits run through the Web Animations API, so a toast is only removed once its animation is over. An open stack stays open while a toast is swiped or leaves, even if the pointer ends up outside it. On a touch screen, tapping a toast opens the stack and tapping anywhere else folds it.
 
 Dialogs open in the browser's top layer, where no `z-index` can reach them. While one is open, the toasts join it there as a popover. A modal `<dialog>` also makes the rest of the page inert, so the toasts move inside it and come back out when it closes.
 

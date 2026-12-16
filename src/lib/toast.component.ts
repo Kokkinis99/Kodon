@@ -9,11 +9,12 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { KODON_TOAST_CONFIG, getSwipeDirections } from './provide-toast';
-import { KodonToastStack, KodonToastStacks } from './toast-stack';
+import { CONTROLS, KodonToastStack, KodonToastStacks } from './toast-stack';
 
 export type KodonToastVariant = 'error' | 'success' | 'info' | 'warning' | 'loading';
 
@@ -71,11 +72,11 @@ const LONGEST = 2 ** 31 - 1;
     '[attr.data-variant]': 'context.state().variant',
     '[attr.data-updated]': 'updated() || null',
     '[attr.data-progress]': 'context.state().progress?.() !== undefined || null',
-    '[attr.data-front]': 'index() === 0',
-    '[attr.data-visible]': 'index() < config.maxToasts',
+    '[attr.data-front]': 'ahead().length === 0',
+    '[attr.data-visible]': 'ahead().length < config.maxToasts',
     '[attr.data-expanded]': 'stack.expanded()',
     '[attr.data-swiping]': 'swiping()',
-    '[style.z-index]': 'stack.toasts().length - index()',
+    '[style.z-index]': '-ahead().length',
     '[style.--kodon-gap.px]': 'config.gap',
     '[style.--kodon-behind]': 'ahead().length',
     '[style.--kodon-offset.px]': 'offset()',
@@ -199,23 +200,24 @@ export class KodonToastComponent implements OnDestroy {
   /** @internal True once it has started to leave, by timing out, × or a swipe. */
   public readonly leaving = signal(false);
 
-  /** Its place in the stack. 0 is the front. */
-  protected readonly index = computed(() => this.stack.toasts().indexOf(this));
-
-  /** The toasts in front of it, less the ones that are leaving, so it moves up as soon as they go. */
-  protected readonly ahead = computed(() =>
-    this.stack
-      .toasts()
-      .slice(0, this.index())
-      .filter(toast => !toast.leaving())
-  );
+  /**
+   * The toasts in front of it, newest first. Its whole place in the stack follows from these.
+   * One that's leaving no longer counts, so the rest close up right away. It stays put itself.
+   */
+  protected readonly ahead = linkedSignal<readonly KodonToastComponent[], readonly KodonToastComponent[]>({
+    source: () => {
+      const toasts = this.stack.toasts();
+      return toasts.slice(0, toasts.indexOf(this)).filter(toast => !toast.leaving());
+    },
+    computation: (ahead, previous) => (previous && this.leaving() ? previous.value : ahead)
+  });
 
   /** How far it moves when the stack opens. */
   protected readonly offset = computed(() =>
     this.ahead().reduce((sum, toast) => sum + toast.height() + this.config.gap, 0)
   );
 
-  protected readonly frontHeight = computed(() => this.stack.toasts()[0]?.height() ?? 0);
+  protected readonly frontHeight: Signal<number> = computed(() => (this.ahead()[0] ?? this).height());
 
   protected readonly swiping = signal(false);
 
@@ -327,7 +329,7 @@ export class KodonToastComponent implements OnDestroy {
 
     // Pressing × isn't the start of a swipe, nor is a link or a button in your own icon.
     const target = press.target as Element;
-    const canSwipe = !target.closest('a, button, input, select, textarea');
+    const canSwipe = !target.closest(CONTROLS);
     this.swiping.set(canSwipe);
 
     const directions = getSwipeDirections(this.stack.placement);

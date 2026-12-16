@@ -5,6 +5,8 @@
 - No more dependencies. Kōdon does its own stacking, swiping and keyboard focus now, instead of through ng-primitives, and has its icons built in. `ng add kodon` installs nothing but the files, and in a new app they come to about 12 kB compressed instead of 45.
 - Toasts at the top of the screen drop in from above. They used to rise from below.
 - A toast shown from an `effect()` slides in like any other. It used to just appear, and so did every toast from `toast.resource()`.
+- On a phone, tapping × closes that toast and does nothing else. The stack used to start opening at the same moment, so the next toast jumped. Tap a toast itself to open the stack, and anywhere else to fold it.
+- When a toast leaves, the next one's text comes in right away. It used to be an empty card until the first was gone.
 - Toasts don't get stuck any more. If you pressed × and slid off it, or opened a context menu in the middle of a press, the toast never timed out. If you dismissed one from code while it was held, the rest of the stack stayed open.
 - A loading toast you've closed stays closed, even if its promise settles at that very moment.
 - A second finger doesn't make a toast jump while you swipe it.

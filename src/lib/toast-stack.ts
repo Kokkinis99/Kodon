@@ -21,6 +21,9 @@ const TOP_LAYER = ':is(:modal, :popover-open, :fullscreen):not([data-kodon-toast
  */
 const MODAL = ':modal:not(html, video, iframe, canvas, img, object, embed)';
 
+/** A press on one of these is for that, and not for the toast it's in. */
+export const CONTROLS = 'a, button, input, select, textarea';
+
 /** What a toast inherits from around it. A dialog can have its own font, or centre its text. */
 const INHERITED = ['font-family', 'font-size', 'font-style', 'font-weight', 'letter-spacing', 'line-height', 'text-align', 'text-transform'];
 
@@ -32,10 +35,11 @@ export class KodonToastStack {
   /** Newest first. One that's leaving stays in here until it's gone. */
   readonly toasts = signal<readonly KodonToastComponent[]>([]);
 
-  /** Opened out so every toast can be read, as it is while the pointer is over it. */
+  /** Opened out so every toast can be read, while a mouse is over it or once a finger has tapped it. */
   readonly expanded = signal(false);
 
   private readonly _document: Document;
+  private _isTapped = false;
   private _lingering = 0;
   private _covered = false;
   private _watching: AbortController | undefined;
@@ -67,8 +71,22 @@ export class KodonToastStack {
       [placement.endsWith('end') ? 'right' : 'left']: isCentred ? '50%' : '24px'
     });
 
-    el.addEventListener('mouseenter', () => this.expanded.set(true));
-    el.addEventListener('mouseleave', () => this._fold());
+    // Not mouseenter: a phone sends that too when × is tapped, just before the click. The stack
+    // would start to open as the toast leaves, and the next one would jump.
+    el.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse') this.expanded.set(true);
+    });
+    el.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse') this._fold();
+    });
+
+    let pointerType = 'mouse';
+    el.addEventListener('pointerdown', event => (pointerType = event.pointerType));
+    el.addEventListener('click', event => {
+      if (pointerType === 'mouse' || (event.target as Element).closest(CONTROLS)) return;
+      this._isTapped = true;
+      this.expanded.set(true);
+    });
 
     // Inside a dialog (see _raise), a press on a toast isn't a press on the dialog. Some
     // dialogs close when they're pressed outside their box, which is where the toasts are.
@@ -81,10 +99,8 @@ export class KodonToastStack {
 
   /** Puts a new toast on the page, in front of the others. */
   add(toast: KodonToastComponent): void {
-    if ('showPopover' in this.element) {
-      if (!this.toasts().length) this._watch();
-      this._raise();
-    }
+    if (!this.toasts().length) this._watch();
+    this._raise();
     this.element.append(toast.element);
     // Measuring it also settles its styles as they are now, just outside its place. That's
     // where it slides in from once Angular has rendered it.
@@ -96,7 +112,7 @@ export class KodonToastStack {
     toast.element.remove();
     this.toasts.update(toasts => toasts.filter(other => other !== toast));
     if (this.toasts().length) return;
-    this.expanded.set(false);
+    this._close();
     this._watching?.abort();
   }
 
@@ -113,12 +129,19 @@ export class KodonToastStack {
     }, ms);
   }
 
+  /** Folds the stack once nothing keeps it open. */
   private _fold(): void {
-    if (!this._lingering && !this.toasts().some(toast => toast.held())) this.expanded.set(false);
+    if (!this._isTapped && !this._lingering && !this.toasts().some(toast => toast.held())) this._close();
+  }
+
+  private _close(): void {
+    this._isTapped = false;
+    this.expanded.set(false);
   }
 
   /**
-   * Keeps the toasts above dialogs, and usable there, for as long as there are any.
+   * For as long as there are toasts, keeps them above dialogs and usable there, and folds the
+   * stack when a finger taps somewhere else.
    *
    * Modals, CDK overlays (Angular Material's dialogs, menus and selects) and fullscreen
    * elements open in the browser's top layer, where no z-index can reach them. When one is
@@ -147,6 +170,10 @@ export class KodonToastStack {
       });
       requestAnimationFrame(() => this._raise());
     };
+    const onPress = (event: Event) => {
+      if (this._isTapped && !el.contains(event.target as Node)) this._close();
+    };
+    doc.addEventListener('pointerdown', onPress, { capture: true, signal });
     doc.addEventListener('beforetoggle', follow, { capture: true, signal });
     doc.addEventListener('fullscreenchange', follow, { signal });
 
@@ -162,6 +189,8 @@ export class KodonToastStack {
   private _raise(): void {
     const el = this.element;
     const doc = this._document;
+    // Older browsers have no way up there.
+    if (!('showPopover' in el)) return;
 
     // Outside an open modal nothing can be clicked or is read out, so the stack lives in the
     // top one, the one with the focus, until it closes. It goes in before the last child

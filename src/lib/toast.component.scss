@@ -26,6 +26,8 @@
 
   // A finger swipes the toast. Without this the browser takes the gesture to scroll the page.
   touch-action: none;
+  // Nor does it flash a square over × when that's tapped.
+  -webkit-tap-highlight-color: transparent;
 
   // Transition for when toasts beyond maxToasts become visible
   transition: opacity var(--kodon-move);

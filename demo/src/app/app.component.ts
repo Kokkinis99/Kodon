@@ -198,7 +198,7 @@ this.toast.error('Something went wrong')</code></pre>
   --kodon-toast-success-text: hsl(142 76% 18%);
   --kodon-toast-success-icon: hsl(142 76% 36%);
 
-  /* same pattern for error, warning, info */
+  /* same for error, warning, info and loading */
 &#125;</code></pre>
             </div>
 

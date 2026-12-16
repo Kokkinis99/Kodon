@@ -131,6 +131,18 @@ this.toast.dismiss(id) // that one
 this.toast.dismiss()   // all of them
 ```
 
+### Over dialogs
+
+Toasts show above native modals, Angular Material and CDK dialogs, menus, and fullscreen elements. You can click and swipe them there, and a toast fired from a dialog stays on screen when the dialog closes. There's nothing to set up.
+
+The one exception is a fullscreen `<video>`: the toast shows, but the browser blocks clicks on everything outside the video.
+
+### In effects and on the server
+
+You can show or dismiss a toast inside an `effect()`. The effect won't depend on the toast, so it only runs again when your own signals change.
+
+While Angular renders a page on the server, toasts do nothing. Promises and resources you pass in still run.
+
 ### Per-toast options
 
 Every method takes a second argument with `id`, `duration`, `icon` (a template), `placement`, `group` and `progress`. A number on its own is read as the duration.
@@ -177,9 +189,14 @@ Override them in your global styles, or edit the file itself:
   --kodon-toast-success-text: hsl(142 76% 18%);
   --kodon-toast-success-icon: hsl(142 76% 36%);
 
-  /* same pattern for error, warning, info */
+  /* same for error, warning, info and loading */
+
+  /* behind the × on hover */
+  --kodon-toast-close-hover-bg: rgba(0, 0, 0, 0.08);
 }
 ```
+
+Those are the defaults, so set only the ones you want to change. For a dark theme, set them again under your dark class or media query. The class needs to be on `<html>` or `<body>`, because toasts are added to `<body>`, outside your app's root element.
 
 ### Stacking, layout, and motion
 
@@ -206,6 +223,8 @@ The animations use CSS transitions, not keyframes, so they can be interrupted mi
 A toast that times out slides down and away. One closed with × pops: it swells a little, then shrinks into its centre. With reduced motion, both are a plain fade.
 
 Exit runs via the Web Animations API so the animation can complete before the DOM node is removed. A container-level pointer guard keeps the stack expanded during swipe gestures and exit animations.
+
+Dialogs open in the browser's top layer, where no `z-index` can reach them. While one is open, the toast container joins it there as a popover. A modal `<dialog>` also makes the rest of the page inert, so the container moves inside it and comes back out when it closes.
 
 Inspired by [Sonner](https://sonner.emilkowal.ski/) by Emil Kowalski and the [ng-primitives](https://ng-primitives.mintlify.app/) headless toast implementation.
 

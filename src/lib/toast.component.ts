@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  NgZone,
   OnDestroy,
   OnInit,
   Signal,
@@ -63,6 +64,18 @@ interface NgpToastInternal {
   /** True while the stack is expanded or the toast is held or swiped. */
   paused: Signal<boolean>;
 }
+
+/** Open modals, popovers and fullscreen elements: the browser draws these over any z-index. */
+const TOP_LAYER = ':is(:modal, :popover-open, :fullscreen):not([data-ngp-toast-container])';
+
+/**
+ * Modal dialogs and fullscreen elements, which make the rest of the page inert, less the ones
+ * that can't take the toasts in.
+ */
+const MODAL = ':modal:not(html, video, iframe, canvas, img, object, embed)';
+
+/** What a toast inherits from around it. A dialog can have its own font, or centre its text. */
+const INHERITED = ['font-family', 'font-size', 'font-style', 'font-weight', 'letter-spacing', 'line-height', 'text-align', 'text-transform'];
 
 /**
  * Toast component following Sonner-style animations.
@@ -144,6 +157,7 @@ export class KodonToastComponent implements OnInit, OnDestroy {
   private readonly _ngpToast = inject(NgpToast);
   private readonly _elementRef = inject(ElementRef<HTMLElement>);
   private readonly _document = inject(DOCUMENT);
+  private readonly _zone = inject(NgZone);
   private readonly _listeners = new AbortController();
 
   public readonly context = injectToastContext<KodonToastContext>();
@@ -203,6 +217,7 @@ export class KodonToastComponent implements OnInit, OnDestroy {
     this.restartTimer();
 
     this._installContainerGuard();
+    this._stayOnTop();
     this.context.register(this);
   }
 
@@ -298,6 +313,110 @@ export class KodonToastComponent implements OnInit, OnDestroy {
         c.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       }
     });
+
+    // Inside a dialog (see _stayOnTop), a press on a toast isn't a press on the dialog. Some
+    // dialogs close when they're pressed outside their box, which is where the toasts are.
+    for (const type of ['pointerdown', 'mousedown', 'click']) {
+      c.addEventListener(type, event => {
+        if (c.parentNode !== this._document.body) event.stopPropagation();
+      });
+    }
+  }
+
+  /**
+   * Keeps the toasts above dialogs, and usable there, for as long as this one is on screen.
+   *
+   * Modals, CDK overlays (Angular Material's dialogs, menus and selects) and fullscreen
+   * elements open in the browser's top layer, where no z-index can reach them. When one is
+   * open, the container joins it there as a popover; the last one in is on top.
+   */
+  private _stayOnTop(): void {
+    const c = this._container;
+    if (!c || !('showPopover' in c)) return;
+    const ca = c as unknown as Record<string, unknown>;
+
+    // The first toast in a container can't know what has opened since the last one left.
+    if (c.childElementCount === 1) ca['_kodonCovered'] = true;
+    this._raise();
+
+    // Outside Angular's zone: none of this changes what any component shows.
+    this._zone.runOutsideAngular(() => {
+      const { signal } = this._listeners;
+
+      // Something is opening over the toasts. Opened from code, it's there once that code has
+      // run; opened by the browser, by the next frame. Either way they're back on top in time.
+      const follow = (event: Event) => {
+        if ((event as ToggleEvent).newState === 'closed') return;
+        const opening = event.target as Element;
+        // The toasts themselves, or a popover opened from inside one.
+        if (opening.closest?.('[data-ngp-toast-container]')) return;
+        ca['_kodonCovered'] = true;
+        queueMicrotask(() => {
+          if (opening.matches?.(TOP_LAYER)) this._raise();
+        });
+        requestAnimationFrame(() => this._raise());
+      };
+      this._document.addEventListener('beforetoggle', follow, { capture: true, signal });
+      this._document.addEventListener('fullscreenchange', follow, { signal });
+
+      // A dialog opened, or the one holding the toasts closed or was taken off the page.
+      const observer = new MutationObserver(changes => {
+        if (!c.isConnected || changes.some(change => change.type === 'attributes')) this._raise();
+      });
+      observer.observe(this._document, { subtree: true, childList: true, attributeFilter: ['open'] });
+      signal.addEventListener('abort', () => observer.disconnect());
+    });
+  }
+
+  /** Puts the container where its toasts can be seen and used, if it isn't there already. */
+  private _raise(): void {
+    const c = this._container;
+    if (!c) return;
+    const ca = c as unknown as Record<string, unknown>;
+    const doc = this._document;
+
+    // Outside an open modal nothing can be clicked or is read out, so the container lives in
+    // the top one, the one with the focus, until it closes. It goes in before the last child
+    // because that one often has styles of its own, like no margin below it.
+    const modals = doc.querySelectorAll(MODAL);
+    const home = doc.activeElement?.closest(MODAL) ?? modals[modals.length - 1] ?? doc.body;
+    if (c.parentNode !== home) {
+      const onPage = home === doc.body;
+      home.insertBefore(c, onPage ? null : home.lastElementChild);
+      // A toast looks the same in there as it does on the page.
+      const page = getComputedStyle(doc.body);
+      for (const name of INHERITED) c.style.setProperty(name, onPage ? '' : page.getPropertyValue(name));
+      ca['_kodonCovered'] = true;
+    }
+
+    if (!ca['_kodonCovered']) return;
+    ca['_kodonCovered'] = false;
+
+    // With nothing else up there it's on top already, or its z-index will do.
+    const open = c.matches(':popover-open');
+    if ((open || !c.popover) && !doc.querySelector(TOP_LAYER)) return;
+
+    if (!c.popover) {
+      c.popover = 'manual';
+      // Drop the browser's own popover look, a bordered box in the middle of the page.
+      Object.assign(c.style, {
+        margin: '0',
+        border: '0',
+        padding: '0',
+        overflow: 'visible',
+        background: 'none',
+        color: 'inherit',
+        pointerEvents: 'auto' // some dialogs turn presses off outside their box
+      });
+      for (const side of ['top', 'right', 'bottom', 'left'] as const) c.style[side] ||= 'auto';
+    }
+    if (open) c.hidePopover();
+    c.showPopover();
+
+    // Back in view, the toasts that were already there would all play their entrance again.
+    for (const animation of c.getAnimations({ subtree: true })) {
+      if (animation instanceof CSSTransition) animation.finish();
+    }
   }
 
   /**

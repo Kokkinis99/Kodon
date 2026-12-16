@@ -1,9 +1,11 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
   computed,
   effect,
   inject,
   Injectable,
   Injector,
+  PLATFORM_ID,
   Resource,
   ResourceStatus,
   Signal,
@@ -92,11 +94,21 @@ export class KodonToast {
   private readonly _toastManager = inject(NgpToastManager);
   private readonly _defaults = inject(KODON_TOAST_DEFAULTS);
   private readonly _injector = inject(Injector);
+  private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly _entries = new Map<string, Entry>();
   /** The toast on screen for each group. */
   private readonly _groups = new Map<string, string>();
 
   show(options: KodonToastOptions): KodonToastHandle {
+    // Untracked, so an effect() that shows a toast doesn't come to depend on it. Updating the
+    // toast would run the effect again, which would update the toast, and so on for good.
+    return untracked(() => this._show(options));
+  }
+
+  private _show(options: KodonToastOptions): KodonToastHandle {
+    // On the server there's no page to show it on, and nobody looking.
+    if (!this._isBrowser) return this._handle(options.id ?? `kodon-${++nextId}`);
+
     const variant = options.variant ?? 'info';
     const group = this._groupOf(options, variant);
     const id = options.id ?? (group !== undefined ? this._groups.get(group) : undefined) ?? `kodon-${++nextId}`;
@@ -276,13 +288,15 @@ export class KodonToast {
   /** Dismisses the toast with this id, or every toast when called without one. */
   dismiss(id?: string): void {
     const ids = id === undefined ? [...this._entries.keys()] : [id];
-    for (const key of ids) {
-      const entry = this._entries.get(key);
-      if (!entry) continue;
-      this._forget(key, entry);
-      if (entry.component) entry.component.dismiss();
-      else entry.ref.dismiss();
-    }
+    untracked(() => {
+      for (const key of ids) {
+        const entry = this._entries.get(key);
+        if (!entry) continue;
+        this._forget(key, entry);
+        if (entry.component) entry.component.dismiss();
+        else entry.ref.dismiss();
+      }
+    });
   }
 
   private _forget(id: string, entry: Entry): void {

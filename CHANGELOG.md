@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 - 2026-12-16
+
+- Fixed a freeze: showing the same toast twice from an `effect()` looped forever. It came with grouping in 0.4.0. An effect that shows or dismisses a toast no longer depends on it, so hovering the toast doesn't run the effect again either.
+- Toasts show above dialogs. Native modals, CDK overlays (Angular Material's dialogs, menus and selects) and fullscreen elements used to cover them. You can click and swipe toasts there, and they stay on screen when the dialog closes.
+- Showing a toast while rendering on the server does nothing, instead of failing with "document is not defined".
+- Works with ng-primitives 0.132.
+
+To update, copy `toast.component.ts` and `toast.service.ts` again. The other files haven't changed.
+
 ## 0.4.0 - 2026-11-07
 
 - Identical toasts collapse into one with a count (`×3`) instead of stacking copies. Each repeat starts the countdown over and bumps the toast. Give toasts the same `group` to collapse ones with different text, pass `group: false` to opt one out, or turn it off with `groupDuplicates: false`.

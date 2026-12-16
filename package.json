@@ -1,7 +1,7 @@
 {
   "name": "kodon",
-  "version": "0.5.0",
-  "description": "Sonner-style toast notifications for Angular. ng add kodon copies the files into your project.",
+  "version": "0.5.1",
+  "description": "Sonner-style toast notifications for Angular. No dependencies, and the files are yours to change.",
   "keywords": [
     "angular",
     "toast",

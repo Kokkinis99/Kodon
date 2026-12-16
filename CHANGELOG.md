@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 - 2026-12-16
+
+- `ng add kodon` copies the files into your project, installs what they need and adds the provider. Run it again to update. If a new version touches a file you've edited, it stops and tells you which.
+- Fixed production builds. The stylesheet was 10 kB, and new Angular apps stop `ng build` when one is over 8 kB, so the build failed unless you'd raised that limit. It had been too big since 0.1.0. It's now two files under 4 kB each, which also fits the lower limit of older projects. Toasts look and move as they did.
+- Swiping a toast away works on touch screens. The browser used to take the gesture for scrolling, so the toast stayed where it was.
+- The install steps work on Angular 21. npm picked `@angular/cdk` 22 there and stopped with a conflict.
+
+To update, run `ng add kodon`, or copy `toast.component.ts`, `toast.component.scss` and `_toast-visuals.scss` again. If you keep your own `toast.component.scss`, delete its `@use './toast-visuals'` line, because the component loads that file itself now.
+
 ## 0.4.1 - 2026-12-16
 
 - Fixed a freeze: showing the same toast twice from an `effect()` looped forever. It came with grouping in 0.4.0. An effect that shows or dismisses a toast no longer depends on it, so hovering the toast doesn't run the effect again either.

@@ -1,0 +1,16 @@
+{
+  "$schema": "../node_modules/@angular-devkit/schematics/collection-schema.json",
+  "encapsulation": true,
+  "schematics": {
+    "ng-add": {
+      "description": "Copies Kōdon into a project, or updates it.",
+      "factory": "./ng-add/index.js#ngAdd",
+      "schema": "./ng-add/schema.json"
+    },
+    "say": {
+      "description": "Prints how it went, once everything is installed.",
+      "factory": "./ng-add/index.js#say",
+      "hidden": true
+    }
+  }
+}

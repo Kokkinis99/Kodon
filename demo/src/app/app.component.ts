@@ -16,6 +16,7 @@ import { KodonToastPlacement } from '../../../src/lib/provide-toast';
 import {
   LucideCircleCheck,
   LucideCircleX,
+  LucideCopy,
   LucideDatabase,
   LucideFileCode,
   LucideGitBranch,
@@ -31,7 +32,7 @@ import {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [LucideCircleCheck, LucideCircleX, LucideDatabase, LucideFileCode, LucideGitBranch, LucideInfo, LucideLayers, LucideLoaderCircle, LucideRefreshCw, LucideRepeat, LucideTriangleAlert, LucideUpload],
+  imports: [LucideCircleCheck, LucideCircleX, LucideCopy, LucideDatabase, LucideFileCode, LucideGitBranch, LucideInfo, LucideLayers, LucideLoaderCircle, LucideRefreshCw, LucideRepeat, LucideTriangleAlert, LucideUpload],
   template: `
     <main class="container">
       <section class="page-intro">
@@ -133,12 +134,17 @@ import {
 
         <div class="setup">
           <div class="setup-step">
-            <p class="heading-tt step-label">1. Install peer dependencies</p>
-            <pre class="code-block"><code>npm install ng-primitives @lucide/angular</code></pre>
-          </div>
-
-          <div class="setup-step">
-            <p class="heading-tt step-label">2. Copy these files into your project</p>
+            <p class="heading-tt step-label">1. Add it to your project</p>
+            <div class="code-block command">
+              <code>ng add kodon</code>
+              <button class="icon-button" type="button" aria-label="Copy ng add kodon" (click)="copyCommand()">
+                <svg lucideCopy [size]="16" [strokeWidth]="2" />
+              </button>
+            </div>
+            <p class="body-sm setup-note">
+              It copies these files in, installs what they need and adds the provider.
+              They’re yours to change. Run it again to update them.
+            </p>
             <div class="file-list">
               <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/toast.component.ts" target="_blank" rel="noopener">
                 <svg lucideFileCode [size]="13" [strokeWidth]="2" />
@@ -164,17 +170,20 @@ import {
           </div>
 
           <div class="setup-step">
-            <p class="heading-tt step-label">3. Wire it up</p>
-            <pre class="code-block"><code>// app.config.ts
-provideKodonToast(&#123; placement: 'bottom-end' &#125;)</code></pre>
-          </div>
-
-          <div class="setup-step">
-            <p class="heading-tt step-label">4. Use it</p>
+            <p class="heading-tt step-label">2. Use it</p>
             <pre class="code-block"><code>toast = inject(KodonToast)
 
 this.toast.success('Changes saved')
 this.toast.error('Something went wrong')</code></pre>
+          </div>
+
+          <div class="setup-step">
+            <p class="heading-tt step-label">Or do it by hand</p>
+            <p class="body-sm setup-note">
+              Copy the files above, run <code class="inline-code">npm install ng-primitives &#64;lucide/angular</code>
+              and add <code class="inline-code">provideKodonToast()</code> to your app config.
+              On Angular 21, install <code class="inline-code">&#64;angular/cdk&#64;21</code> with them.
+            </p>
           </div>
         </div>
 
@@ -529,6 +538,31 @@ this.toast.error('Something went wrong')</code></pre>
       color: var(--color-text-secondary);
     }
 
+    .command {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px 10px 20px;
+    }
+
+    .command .icon-button {
+      position: relative;
+      color: var(--color-text-secondary);
+    }
+
+    /* Drawn at 24px, but it takes presses across 44px. */
+    .command .icon-button::before {
+      content: '';
+      position: absolute;
+      inset: -10px;
+    }
+
+    .setup-note {
+      color: var(--color-text-secondary);
+      text-wrap: pretty;
+    }
+
     .file-list {
       display: flex;
       flex-wrap: wrap;
@@ -626,6 +660,9 @@ this.toast.error('Something went wrong')</code></pre>
       border: 1px solid var(--color-border);
       border-radius: 4px;
       padding: 1px 5px;
+      /* Split over two lines, each part keeps a whole box. */
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
     }
 
     .footer {
@@ -748,6 +785,16 @@ export class AppComponent {
     const message = this.pick(this.messages[variant]);
     this.toast.show({ message, variant, placement: this.placement() });
     this.lastCall.set(`this.toast.${variant}('${message.replace(/'/g, "\\'")}')`);
+  }
+
+  async copyCommand(): Promise<void> {
+    const placement = this.placement();
+    try {
+      await navigator.clipboard.writeText('ng add kodon');
+      this.toast.success('Copied. Run it in your Angular project', { placement });
+    } catch {
+      this.toast.error('Your browser blocked the copy. Select the command instead', { placement });
+    }
   }
 
   showPromise(): void {

@@ -189,9 +189,14 @@ Override them in your global styles, or edit the file itself:
   --kodon-toast-success-text: hsl(142 76% 18%);
   --kodon-toast-success-icon: hsl(142 76% 36%);
 
-  /* same pattern for error, warning, info */
+  /* same for error, warning, info and loading */
+
+  /* behind the × on hover */
+  --kodon-toast-close-hover-bg: rgba(0, 0, 0, 0.08);
 }
 ```
+
+Those are the defaults, so set only the ones you want to change. For a dark theme, set them again under your dark class or media query. The class needs to be on `<html>` or `<body>`, because toasts are added to `<body>`, outside your app's root element.
 
 ### Stacking, layout, and motion
 

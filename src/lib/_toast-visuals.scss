@@ -1,43 +1,9 @@
 /**
  * Kodon Toast - Visual styling (colors, icons, typography, variants)
- * All colors customizable via CSS custom properties.
+ * Every color is a variable with its default beside it. Set the variable on :root, or under
+ * a theme class on <html>, to change it. One declared on :host in here would always win,
+ * because a toast's own value beats an inherited one.
  */
-
-// Default color palette (can be overridden)
-:host {
-  // Error variant
-  --kodon-toast-error-bg: hsl(0 84% 97%);
-  --kodon-toast-error-border: hsl(0 84% 88%);
-  --kodon-toast-error-text: hsl(0 84% 28%);
-  --kodon-toast-error-icon: hsl(0 84% 50%);
-
-  // Success variant
-  --kodon-toast-success-bg: hsl(142 76% 96%);
-  --kodon-toast-success-border: hsl(142 76% 82%);
-  --kodon-toast-success-text: hsl(142 76% 18%);
-  --kodon-toast-success-icon: hsl(142 76% 36%);
-
-  // Warning variant
-  --kodon-toast-warning-bg: hsl(38 92% 96%);
-  --kodon-toast-warning-border: hsl(38 92% 78%);
-  --kodon-toast-warning-text: hsl(38 92% 22%);
-  --kodon-toast-warning-icon: hsl(38 92% 42%);
-
-  // Info variant
-  --kodon-toast-info-bg: hsl(217 91% 97%);
-  --kodon-toast-info-border: hsl(217 91% 84%);
-  --kodon-toast-info-text: hsl(217 91% 26%);
-  --kodon-toast-info-icon: hsl(217 91% 52%);
-
-  // Loading variant
-  --kodon-toast-loading-bg: hsl(0 0% 100%);
-  --kodon-toast-loading-border: hsl(0 0% 89%);
-  --kodon-toast-loading-text: hsl(0 0% 15%);
-  --kodon-toast-loading-icon: hsl(0 0% 45%);
-
-  // Close button
-  --kodon-toast-close-hover-bg: rgba(0, 0, 0, 0.08);
-}
 
 .kodon-toast-icon {
   flex-shrink: 0;
@@ -75,7 +41,7 @@
 
   &:hover {
     opacity: 1;
-    background-color: var(--kodon-toast-close-hover-bg);
+    background-color: var(--kodon-toast-close-hover-bg, rgba(0, 0, 0, 0.08));
   }
 
   &:focus-visible {
@@ -105,72 +71,72 @@
 
 // Variant: Error
 :host[data-variant='error'] .kodon-toast-content {
-  color: var(--kodon-toast-error-text);
+  color: var(--kodon-toast-error-text, hsl(0 84% 28%));
 
   &::before {
-    background-color: var(--kodon-toast-error-bg);
-    border-color: var(--kodon-toast-error-border);
+    background-color: var(--kodon-toast-error-bg, hsl(0 84% 97%));
+    border-color: var(--kodon-toast-error-border, hsl(0 84% 88%));
   }
 }
 
 :host[data-variant='error'] .kodon-toast-icon {
-  color: var(--kodon-toast-error-icon);
+  color: var(--kodon-toast-error-icon, hsl(0 84% 50%));
 }
 
 // Variant: Success
 :host[data-variant='success'] .kodon-toast-content {
-  color: var(--kodon-toast-success-text);
+  color: var(--kodon-toast-success-text, hsl(142 76% 18%));
 
   &::before {
-    background-color: var(--kodon-toast-success-bg);
-    border-color: var(--kodon-toast-success-border);
+    background-color: var(--kodon-toast-success-bg, hsl(142 76% 96%));
+    border-color: var(--kodon-toast-success-border, hsl(142 76% 82%));
   }
 }
 
 :host[data-variant='success'] .kodon-toast-icon {
-  color: var(--kodon-toast-success-icon);
+  color: var(--kodon-toast-success-icon, hsl(142 76% 36%));
 }
 
 // Variant: Warning
 :host[data-variant='warning'] .kodon-toast-content {
-  color: var(--kodon-toast-warning-text);
+  color: var(--kodon-toast-warning-text, hsl(38 92% 22%));
 
   &::before {
-    background-color: var(--kodon-toast-warning-bg);
-    border-color: var(--kodon-toast-warning-border);
+    background-color: var(--kodon-toast-warning-bg, hsl(38 92% 96%));
+    border-color: var(--kodon-toast-warning-border, hsl(38 92% 78%));
   }
 }
 
 :host[data-variant='warning'] .kodon-toast-icon {
-  color: var(--kodon-toast-warning-icon);
+  color: var(--kodon-toast-warning-icon, hsl(38 92% 42%));
 }
 
 // Variant: Info
 :host[data-variant='info'] .kodon-toast-content {
-  color: var(--kodon-toast-info-text);
+  color: var(--kodon-toast-info-text, hsl(217 91% 26%));
 
   &::before {
-    background-color: var(--kodon-toast-info-bg);
-    border-color: var(--kodon-toast-info-border);
+    background-color: var(--kodon-toast-info-bg, hsl(217 91% 97%));
+    border-color: var(--kodon-toast-info-border, hsl(217 91% 84%));
   }
 }
 
 :host[data-variant='info'] .kodon-toast-icon {
-  color: var(--kodon-toast-info-icon);
+  color: var(--kodon-toast-info-icon, hsl(217 91% 52%));
 }
 
 // Variant: Loading
 :host[data-variant='loading'] .kodon-toast-content {
-  color: var(--kodon-toast-loading-text);
+  color: var(--kodon-toast-loading-text, hsl(0 0% 15%));
 
   &::before {
-    background-color: var(--kodon-toast-loading-bg);
-    border-color: var(--kodon-toast-loading-border);
+    background-color: var(--kodon-toast-loading-bg, hsl(0 0% 100%));
+    border-color: var(--kodon-toast-loading-border, hsl(0 0% 89%));
   }
 }
 
 :host[data-variant='loading'] .kodon-toast-icon {
-  color: var(--kodon-toast-loading-icon);
+  color: var(--kodon-toast-loading-icon, hsl(0 0% 45%));
 }
 
 .kodon-toast-icon {

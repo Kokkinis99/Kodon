@@ -5,9 +5,12 @@
 - Fixed a freeze: showing the same toast twice from an `effect()` looped forever. It came with grouping in 0.4.0. An effect that shows or dismisses a toast no longer depends on it, so hovering the toast doesn't run the effect again either.
 - Toasts show above dialogs. Native modals, CDK overlays (Angular Material's dialogs, menus and selects) and fullscreen elements used to cover them. You can click and swipe toasts there, and they stay on screen when the dialog closes.
 - Showing a toast while rendering on the server does nothing, instead of failing with "document is not defined".
+- Colours set on `:root` work, as the README said they did. The toast used to set the same variables on itself, and its own always won. A theme class or a `prefers-color-scheme` query works too, and toasts already on screen change with it.
 - Works with ng-primitives 0.132.
 
-To update, copy `toast.component.ts` and `toast.service.ts` again. The other files haven't changed.
+To update, copy `toast.component.ts`, `toast.service.ts` and `_toast-visuals.scss` again. If you've edited colours in `_toast-visuals.scss`, you can keep your copy. The new one only matters for setting them on `:root`.
+
+Changed: if you already had these colours on `:root`, they did nothing before and will show now.
 
 ## 0.4.0 - 2026-11-07
 

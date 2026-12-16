@@ -1,10 +1,14 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
+  ApplicationRef,
+  ComponentRef,
   computed,
+  createComponent,
   effect,
   inject,
   Injectable,
   Injector,
+  NgZone,
   PLATFORM_ID,
   Resource,
   ResourceStatus,
@@ -15,18 +19,15 @@ import {
   WritableSignal
 } from '@angular/core';
 import { isObservable, lastValueFrom, Observable } from 'rxjs';
-import { NgpToastManager, NgpToastRef } from 'ng-primitives/toast';
 import {
+  KODON_TOAST_CONTEXT,
   KodonToastComponent,
   KodonToastContext,
   KodonToastState,
   KodonToastVariant
 } from './toast.component';
-import {
-  KODON_TOAST_DEFAULTS,
-  KodonToastPlacement,
-  getSwipeDirections
-} from './provide-toast';
+import { KodonToastStacks } from './toast-stack';
+import { KODON_TOAST_CONFIG, KodonToastPlacement } from './provide-toast';
 
 export interface KodonToastOptions {
   message: string;
@@ -79,22 +80,19 @@ export interface KodonToastPromiseMessages<T> {
 
 interface Entry {
   state: WritableSignal<KodonToastState>;
-  ref: NgpToastRef;
-  component: KodonToastComponent | null;
-  group?: string;
+  toast: KodonToastComponent;
 }
-
-/** ng-primitives' timer is a plain setTimeout, which fires at once for Infinity. */
-const FOREVER = 2_147_483_647;
 
 let nextId = 0;
 
 @Injectable({ providedIn: 'root' })
 export class KodonToast {
-  private readonly _toastManager = inject(NgpToastManager);
-  private readonly _defaults = inject(KODON_TOAST_DEFAULTS);
+  private readonly _stacks = inject(KodonToastStacks);
+  private readonly _config = inject(KODON_TOAST_CONFIG);
+  private readonly _zone = inject(NgZone);
   private readonly _injector = inject(Injector);
   private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  /** The toasts on screen, less the ones that are leaving. */
   private readonly _entries = new Map<string, Entry>();
   /** The toast on screen for each group. */
   private readonly _groups = new Map<string, string>();
@@ -116,40 +114,50 @@ export class KodonToast {
       message: options.message,
       variant,
       icon: options.icon,
-      duration: options.duration ?? (variant === 'loading' ? Infinity : this._defaults.duration),
+      duration: options.duration ?? (variant === 'loading' ? Infinity : this._config.duration),
       count: 1,
       progress: options.progress
     };
 
-    // A toast on its way out can't be updated; a new one takes its place.
     const existing = this._entries.get(id);
-    if (existing && !existing.component?.exiting) {
+    if (existing) {
       const grouped = options.id === undefined && group !== undefined;
       existing.state.set({ ...state, count: grouped ? existing.state().count + 1 : 1 });
-      existing.component?.onUpdated(grouped);
+      existing.toast.onUpdated(grouped);
       return this._handle(id);
     }
 
-    const entry: Entry = { state: signal(state), ref: null!, component: null, group };
-    const context: KodonToastContext = {
+    const current = signal(state);
+    const toast = this._create({
       id,
-      state: entry.state.asReadonly(),
-      register: component => {
-        entry.component = component;
-        if (!component) this._forget(id, entry);
+      state: current.asReadonly(),
+      stack: this._stacks.at(options.placement ?? this._config.placement),
+      // It can't be updated once it's leaving; a new one takes its place.
+      onLeave: () => {
+        this._entries.delete(id);
+        if (group !== undefined && this._groups.get(group) === id) this._groups.delete(group);
       }
-    };
-    this._entries.set(id, entry);
-    if (group !== undefined) this._groups.set(group, id);
-
-    const placement = options.placement ?? this._defaults.placement;
-    entry.ref = this._toastManager.show(KodonToastComponent, {
-      context,
-      placement,
-      swipeDirections: getSwipeDirections(placement),
-      duration: Number.isFinite(state.duration) ? state.duration : FOREVER
     });
+    this._entries.set(id, { state: current, toast });
+    if (group !== undefined) this._groups.set(group, id);
     return this._handle(id);
+  }
+
+  private _create(context: Omit<KodonToastContext, 'onGone'>): KodonToastComponent {
+    // Asked for only now, so an ErrorHandler can inject KodonToast: ApplicationRef needs it too.
+    const app = this._injector.get(ApplicationRef);
+    // Outside Angular's zone: a swipe would run change detection on every movement.
+    return this._zone.runOutsideAngular(() => {
+      const ref: ComponentRef<KodonToastComponent> = createComponent(KodonToastComponent, {
+        environmentInjector: app.injector,
+        elementInjector: Injector.create({
+          providers: [{ provide: KODON_TOAST_CONTEXT, useValue: { ...context, onGone: () => ref.destroy() } }]
+        })
+      });
+      context.stack.add(ref.instance);
+      app.attachView(ref.hostView);
+      return ref.instance;
+    });
   }
 
   error(message: string, extras?: number | KodonToastExtras): KodonToastHandle {
@@ -289,26 +297,15 @@ export class KodonToast {
   dismiss(id?: string): void {
     const ids = id === undefined ? [...this._entries.keys()] : [id];
     untracked(() => {
-      for (const key of ids) {
-        const entry = this._entries.get(key);
-        if (!entry) continue;
-        this._forget(key, entry);
-        if (entry.component) entry.component.dismiss();
-        else entry.ref.dismiss();
-      }
+      for (const key of ids) this._entries.get(key)?.toast.dismiss();
     });
-  }
-
-  private _forget(id: string, entry: Entry): void {
-    if (this._entries.get(id) === entry) this._entries.delete(id);
-    if (entry.group !== undefined && this._groups.get(entry.group) === id) this._groups.delete(entry.group);
   }
 
   /** The group a toast joins, if any. Loading toasts never group on their own. */
   private _groupOf(options: KodonToastOptions, variant: KodonToastVariant): string | undefined {
     if (options.group === false) return undefined;
     if (options.group !== undefined) return `group:${options.group}`;
-    if (!this._defaults.groupDuplicates || variant === 'loading' || options.progress) return undefined;
+    if (!this._config.groupDuplicates || variant === 'loading' || options.progress) return undefined;
     return `same:${variant}:${options.message}`;
   }
 

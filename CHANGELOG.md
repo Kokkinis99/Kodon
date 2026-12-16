@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 - 2026-12-16
+
+- No more dependencies. Kōdon does its own stacking, swiping and keyboard focus now, instead of through ng-primitives, and has its icons built in. `ng add kodon` installs nothing but the files, and in a new app they come to about 12 kB compressed instead of 45.
+- Toasts at the top of the screen drop in from above. They used to rise from below.
+- A toast shown from an `effect()` slides in like any other. It used to just appear, and so did every toast from `toast.resource()`.
+- Toasts don't get stuck any more. If you pressed × and slid off it, or opened a context menu in the middle of a press, the toast never timed out. If you dismissed one from code while it was held, the rest of the stack stayed open.
+- A loading toast you've closed stays closed, even if its promise settles at that very moment.
+- A second finger doesn't make a toast jump while you swipe it.
+- A `duration` of more than 24 days works. The toast used to close at once.
+- Toasts work in unit tests. Angular's default setup can't run animations, and a toast that left threw an error there.
+
+`provideKodonToast()` is optional now, unless you want to change the defaults.
+
+To update, run `ng add kodon`, or copy all the files again. `toast-stack.ts` is new and the others have all changed, so if you've edited yours, commit them, add `--overwrite` and put your edits back from the git diff. Then you can uninstall `ng-primitives`, `@lucide/angular`, `@angular/cdk` and `@floating-ui/dom`, if nothing else in your project uses them.
+
 ## 0.4.3 - 2026-12-16
 
 - A swiped toast carries on the way you sent it, at the speed of your finger, and fades. It used to vanish the moment you let go. The rest of the stack closes up at the same time.

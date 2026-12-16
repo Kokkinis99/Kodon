@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3 - 2026-12-16
+
+- A swiped toast carries on the way you sent it, at the speed of your finger, and fades. It used to vanish the moment you let go. The rest of the stack closes up at the same time.
+- A swipe the phone interrupts, for a call or a gesture of its own, springs back. The toast used to stay where it was and never leave.
+- Dismissing a toast that's already on its way out no longer starts its exit over.
+
+To update, run `ng add kodon`, or copy `toast.component.ts` again. The other files haven't changed.
+
 ## 0.4.2 - 2026-12-16
 
 - `ng add kodon` copies the files into your project, installs what they need and adds the provider. Run it again to update. If a new version touches a file you've edited, it stops and tells you which.

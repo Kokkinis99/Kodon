@@ -6,6 +6,7 @@ import {
   OnDestroy,
   OnInit,
   Signal,
+  WritableSignal,
   inject,
   signal,
   TemplateRef
@@ -63,6 +64,15 @@ interface NgpToastInternal {
   timer: NgpTimer;
   /** True while the stack is expanded or the toast is held or swiped. */
   paused: Signal<boolean>;
+  swiping: Signal<boolean>;
+  swipeAmount: WritableSignal<{ x: number; y: number }>;
+  swipeOutDirection: Signal<'top' | 'right' | 'bottom' | 'left' | null>;
+}
+
+/** Where a swiped toast goes once it's let go, in pixels. */
+interface KodonSwipe {
+  axis: 'X' | 'Y';
+  distance: number;
 }
 
 /** Open modals, popovers and fullscreen elements: the browser draws these over any z-index. */
@@ -196,7 +206,6 @@ export class KodonToastComponent implements OnInit, OnDestroy {
     const timer = this._internal.timer;
     const original = timer.callback;
     timer.callback = () => {
-      this._exiting = true;
       this._startExitAnimation();
       original();
     };
@@ -218,6 +227,7 @@ export class KodonToastComponent implements OnInit, OnDestroy {
 
     this.restartTimer();
 
+    this._followSwipe();
     this._installContainerGuard();
     this._stayOnTop();
     this.context.register(this);
@@ -272,9 +282,65 @@ export class KodonToastComponent implements OnInit, OnDestroy {
    * Pass 'pop' to get the same exit from your own close control.
    */
   public dismiss(exit: KodonToastExit = 'slide'): void {
-    this._exiting = true;
     this._startExitAnimation(exit);
     this._toastManager.dismiss(this._ngpToast);
+  }
+
+  /**
+   * Let go far or fast enough, a toast carries on the way it was going, at the speed of the
+   * finger, and fades. ng-primitives decides whether it goes, but only takes it off the page.
+   */
+  private _followSwipe(): void {
+    const el = this._elementRef.nativeElement;
+    const toast = this._internal;
+    let last = { x: 0, y: 0, time: 0 };
+    let speed = { x: 0, y: 0 }; // pixels per ms
+
+    const onDown = ({ clientX: x, clientY: y, timeStamp: time }: PointerEvent) => {
+      last = { x, y, time };
+      speed = { x: 0, y: 0 };
+    };
+
+    const onMove = ({ clientX: x, clientY: y, timeStamp: time, buttons }: PointerEvent) => {
+      const ms = time - last.time;
+      if (!buttons || ms <= 0) return;
+      // Mostly the latest movement, evened out with a little of what came before.
+      speed = {
+        x: (0.7 * (x - last.x)) / ms + 0.3 * speed.x,
+        y: (0.7 * (y - last.y)) / ms + 0.3 * speed.y
+      };
+      last = { x, y, time };
+    };
+
+    const onUp = ({ timeStamp }: PointerEvent) => {
+      // ng-primitives heard this first. If it's still swiping, it has let the toast go.
+      const direction = toast.swipeOutDirection();
+      if (!toast.swiping() || !direction) return;
+      const axis = direction === 'left' || direction === 'right' ? 'X' : 'Y';
+      const sign = direction === 'left' || direction === 'top' ? -1 : 1;
+      const stopped = timeStamp - last.time > 80; // held still, then let go
+      const along = stopped ? 0 : sign * (axis === 'X' ? speed.x : speed.y);
+      // The easing starts out at 1.84 times its average speed, so going this far in the 250 ms
+      // it takes means it starts at the speed it already had.
+      const distance = Math.min(400, Math.max(40, (along * 250) / 1.84));
+      this._startExitAnimation({ axis, distance: sign * distance });
+    };
+
+    // The phone took the gesture over, for a call or a swipe of its own. ng-primitives doesn't
+    // listen for that, and would leave the toast where it is, its countdown stopped for good.
+    const onCancel = () => {
+      toast.swipeAmount.set({ x: 0, y: 0 });
+      el.dispatchEvent(new PointerEvent('pointerup'));
+    };
+
+    // Outside Angular's zone: a mouse passing over would run change detection on every move.
+    this._zone.runOutsideAngular(() => {
+      const { signal } = this._listeners;
+      el.addEventListener('pointerdown', onDown, { signal });
+      el.addEventListener('pointermove', onMove, { signal });
+      el.addEventListener('pointerup', onUp, { signal });
+      el.addEventListener('pointercancel', onCancel, { signal });
+    });
   }
 
   /**
@@ -424,18 +490,18 @@ export class KodonToastComponent implements OnInit, OnDestroy {
   /**
    * Plays the exit animation via the Web Animations API directly on the
    * host element. Called before dismiss so getAnimations() detects it.
-   * Skipped when swiping — the swipe gesture handles its own visual exit.
    *
    * Also preemptively updates sibling positions so they start transitioning
    * immediately rather than waiting for portal.detach() to resolve (~350ms).
    * ng-primitives only updates the signal array after detach completes, so
    * without this, siblings don't move until the exit animation is already done.
    */
-  private _startExitAnimation(exit: KodonToastExit = 'slide'): void {
+  private _startExitAnimation(exit: KodonToastExit | KodonSwipe = 'slide'): void {
+    if (this._exiting) return;
+    this._exiting = true;
+
     const el = this._elementRef.nativeElement;
-    const isSwiping = el.dataset['swiping'] === 'true';
-    const isVisible = el.dataset['visible'] !== 'false';
-    if (isSwiping || !isVisible || !el.isConnected) return;
+    if (el.dataset['visible'] === 'false' || !el.isConnected) return;
 
     this._preemptRestack();
 
@@ -456,8 +522,22 @@ export class KodonToastComponent implements OnInit, OnDestroy {
       }, 600);
     }
 
-    // With reduced motion, both exits are a plain fade.
+    // With reduced motion, every exit is a plain fade.
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (typeof exit === 'object') {
+      const { axis, distance } = exit;
+      el.animate(
+        still
+          ? [{ opacity: '1' }, { opacity: '0' }]
+          : [
+              { transform: `translate${axis}(0)`, opacity: '1' },
+              { transform: `translate${axis}(${distance}px)`, opacity: '0' }
+            ],
+        { duration: still ? 150 : 250, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', fill: 'forwards' }
+      );
+      return;
+    }
 
     if (exit === 'pop') {
       // Swells a little, then shrinks into its centre as it fades.

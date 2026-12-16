@@ -180,9 +180,8 @@ this.toast.error('Something went wrong')</code></pre>
           <div class="setup-step">
             <p class="heading-tt step-label">Or do it by hand</p>
             <p class="body-sm setup-note">
-              Copy the files above, run <code class="inline-code">npm install ng-primitives &#64;lucide/angular</code>
-              and add <code class="inline-code">provideKodonToast()</code> to your app config.
-              On Angular 21, install <code class="inline-code">&#64;angular/cdk&#64;21</code> with them.
+              Copy the files above, run <code class="inline-code">npm install ng-primitives &#64;lucide/angular &#64;angular/cdk&#64;22</code>
+              (or 21, to match your Angular) and add <code class="inline-code">provideKodonToast()</code> to your app config.
             </p>
           </div>
         </div>

@@ -5,8 +5,6 @@
  * @see https://emilkowal.ski/ui/building-a-toast-component
  */
 
-@use './toast-visuals';
-
 :host {
   // Customizable via CSS custom properties
   --kodon-toast-peek: 11px;
@@ -16,6 +14,7 @@
   --kodon-toast-width: min(355px, calc(100vw - 32px));
   --kodon-toast-duration: 350ms;
   --kodon-toast-easing: cubic-bezier(0.165, 0.84, 0.44, 1); // ease-out-quart
+  --kodon-move: var(--kodon-toast-duration) var(--kodon-toast-easing);
 
   // Which way the stack grows: 1 for bottom placements (up), -1 for top ones (down).
   --kodon-y: 1;
@@ -27,7 +26,7 @@
   z-index: var(--ngp-toast-z-index, 1);
 
   // Transition for when toasts beyond maxToasts become visible
-  transition: opacity var(--kodon-toast-duration) var(--kodon-toast-easing);
+  transition: opacity var(--kodon-move);
 
   // Bottom placements sit clear of the home indicator on phones
   // (the inset is only non-zero with viewport-fit=cover).
@@ -81,7 +80,7 @@
   gap: 12px;
   padding: var(--kodon-toast-padding);
   border-radius: var(--kodon-toast-border-radius);
-  width: var(--kodon-toast-width, 355px);
+  width: var(--kodon-toast-width);
   box-sizing: border-box;
   // The card is drawn by ::before (see below); this keeps the content inside its border.
   border: 1px solid transparent;
@@ -90,9 +89,9 @@
   will-change: transform, opacity;
 
   transition:
-    transform var(--kodon-toast-duration) var(--kodon-toast-easing),
-    opacity var(--kodon-toast-duration) var(--kodon-toast-easing),
-    filter var(--kodon-toast-duration) var(--kodon-toast-easing),
+    transform var(--kodon-move),
+    opacity var(--kodon-move),
+    filter var(--kodon-move),
     color 200ms ease; // follows the card when a toast changes variant in place
 
   @media (prefers-reduced-motion: reduce) {
@@ -115,7 +114,7 @@
   box-shadow: 0 4px 10px 0 rgba(10, 10, 10, 0.05);
   pointer-events: auto;
   transition:
-    height var(--kodon-toast-duration) var(--kodon-toast-easing),
+    height var(--kodon-move),
     background-color 200ms ease,
     border-color 200ms ease;
 
@@ -130,7 +129,7 @@
 
 // The content fades in and out as a toast moves to and from the back of the stack.
 .kodon-toast-content > * {
-  transition: opacity var(--kodon-toast-duration) var(--kodon-toast-easing);
+  transition: opacity var(--kodon-move);
 }
 
 // Extend hover area to cover the gap between toasts when expanded
@@ -148,43 +147,11 @@
   bottom: 100%;
 }
 
-// Recent ng-primitives inserts the toast before it sets data-front, so the @starting-style
-// rules below never match and the toast just appears. Until then, hold it below its place;
-// when data-front arrives it transitions up.
+// ng-primitives puts the toast in the page before it sets data-front. Until then it's held
+// just outside its place, and when data-front arrives it slides in.
 :host:not([data-front]) .kodon-toast-content {
   opacity: 0;
   transform: translateY(calc(100% * var(--kodon-y)));
-}
-
-// Front toast - default state
-:host[data-front='true'] .kodon-toast-content {
-  opacity: 1;
-  transform: translateY(0);
-
-  // Entry animation via @starting-style
-  @starting-style {
-    opacity: 0;
-    transform: translateY(calc(100% * var(--kodon-y)));
-  }
-}
-
-// Stacking: Non-front toasts when collapsed
-:host[data-front='false'][data-expanded='false'] {
-  --stack-index: var(--ngp-toast-index, 1);
-  --peek-offset: calc((var(--stack-index) - 1) * var(--kodon-toast-peek));
-  --scale-factor: calc(1 - ((var(--stack-index) - 1) * 0.05));
-
-  .kodon-toast-content {
-    opacity: 1;
-    transform:
-      translateY(calc(var(--peek-offset) * -1 * var(--kodon-y)))
-      scale(var(--scale-factor));
-
-    @starting-style {
-      opacity: 0;
-      transform: translateY(calc(100% * var(--kodon-y)));
-    }
-  }
 }
 
 // Toasts behind the front one scale around the middle of the card as drawn, which for a
@@ -197,9 +164,14 @@
   transform-origin: center calc(var(--ngp-toast-front-height, 0px) / 2);
 }
 
-// Collapsed, a toast behind the front one is drawn at the front toast's height and its
-// content is hidden, so a taller toast doesn't stick out above (or below) the stack.
+// Collapsed, a toast behind the front one peeks out, a little smaller for each step back. It's
+// drawn at the front toast's height with its content hidden, so a taller one doesn't stick out.
 :host[data-front='false'][data-expanded='false'] .kodon-toast-content {
+  --behind: calc(var(--ngp-toast-index, 1) - 1);
+
+  transform:
+    translateY(calc(var(--behind) * var(--kodon-toast-peek) * -1 * var(--kodon-y)))
+    scale(calc(1 - var(--behind) * 0.05));
   pointer-events: none;
 
   &::before {
@@ -213,32 +185,7 @@
 
 // When expanded (hover), show full stack
 :host[data-front='false'][data-expanded='true'] .kodon-toast-content {
-  opacity: 1;
   transform: translateY(calc(var(--ngp-toast-offset, 0px) * -1 * var(--kodon-y))) scale(1);
-
-  @starting-style {
-    opacity: 0;
-    transform: translateY(calc(100% * var(--kodon-y)));
-  }
-}
-
-// Swipe dismiss effect mixin - applies blur/fade based on swipe progress
-@mixin swipe-dismiss-effect {
-  // Convert pixel values to unitless for progress calculation
-  --swipe-x: calc(var(--ngp-toast-swipe-amount-x, 0px) / 1px);
-  --swipe-y: calc(var(--ngp-toast-swipe-amount-y, 0px) / 1px);
-
-  // Get absolute values (works for negative swipes: left/up)
-  --swipe-x-abs: max(var(--swipe-x), calc(var(--swipe-x) * -1));
-  --swipe-y-abs: max(var(--swipe-y), calc(var(--swipe-y) * -1));
-
-  // Normalize to progress (0 = at rest, 1 = fully dismissed)
-  --swipe-progress-raw: calc(max(var(--swipe-x-abs), var(--swipe-y-abs)) / 200);
-  --swipe-progress: clamp(0, calc((var(--swipe-progress-raw) - 0.1) / 0.9), 1);
-
-  // Fade from 1 → 0.3 and blur from 0 → 4px as progress increases
-  opacity: calc(1 - var(--swipe-progress) * 0.7);
-  filter: blur(calc(var(--swipe-progress) * 4px));
 }
 
 // =============================================================================
@@ -259,25 +206,21 @@
 // =============================================================================
 // SWIPE: gesture dismiss
 // =============================================================================
+//
+// A swiped toast follows the pointer, fading and blurring on its way out. One behind the front
+// also keeps its place in the open stack, even if the hover is lost mid-drag: going by
+// data-expanded here would fold it under the pointer. The front toast's offset is 0.
+:host[data-swiping='true'][data-front] .kodon-toast-content {
+  --x: calc(var(--ngp-toast-swipe-amount-x, 0px) / 1px);
+  --y: calc(var(--ngp-toast-swipe-amount-y, 0px) / 1px);
+  // How far along it is in either direction: 0 for the first 20px, 1 at 200px
+  --distance: max(var(--x), var(--x) * -1, var(--y), var(--y) * -1);
+  --swiped: clamp(0, (var(--distance) / 200 - 0.1) / 0.9, 1);
 
-// Swipe gesture support - front toast
-:host[data-swiping='true'][data-front='true'] .kodon-toast-content {
   transition: none;
   transform:
-    translateX(var(--ngp-toast-swipe-amount-x, 0))
-    translateY(var(--ngp-toast-swipe-amount-y, 0));
-  @include swipe-dismiss-effect;
-}
-
-// Swipe gesture support - non-front toasts (collapsed or expanded)
-// Always use offset-based positioning during swipe regardless of expanded state.
-// If hover is lost mid-drag, data-expanded flips false — using peek+scale here
-// would cause the toast to visually "minimize" mid-swipe. Offset is always set.
-:host[data-swiping='true'][data-front='false'] .kodon-toast-content {
-  transition: none;
-  transform:
-    translateX(var(--ngp-toast-swipe-amount-x, 0))
+    translateX(var(--ngp-toast-swipe-amount-x, 0px))
     translateY(calc(var(--ngp-toast-swipe-amount-y, 0px) - var(--ngp-toast-offset, 0px) * var(--kodon-y)));
-  @include swipe-dismiss-effect;
+  opacity: calc(1 - var(--swiped) * 0.7);
+  filter: blur(calc(var(--swiped) * 4px));
 }
-

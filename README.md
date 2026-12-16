@@ -1,6 +1,10 @@
 # Kōdon
 
-**Sonner-style toast notifications for Angular**, built on [ng-primitives](https://ng-primitives.mintlify.app/).
+**Sonner-style toast notifications for Angular.** The files go into your project, with no dependencies, and they're yours to change.
+
+```bash
+ng add kodon
+```
 
 Toasts stack, expand on hover, swipe away, and animate with CSS transitions you can interrupt. Repeats collapse into one toast with a count, and a toast can follow a promise, an Observable, a `resource()` or a progress signal.
 
@@ -14,11 +18,7 @@ Live demo: [kodon.kokkin.is](https://kodon.kokkin.is)
 
 ## Install
 
-```bash
-ng add kodon
-```
-
-It copies five files into `src/app/kodon`, installs [ng-primitives](https://ng-primitives.mintlify.app/) and `@lucide/angular`, and adds `provideKodonToast()` to your app config. Kōdon itself doesn't stay in your `package.json`: the files are yours to change. Works with Angular 21 and 22.
+`ng add kodon` copies six files into `src/app/kodon` and adds `provideKodonToast()` to your app config. It installs nothing else, and Kōdon itself doesn't stay in your `package.json`. It works with Angular 21 and 22.
 
 For another folder, add `--path src/app/shared/kodon`.
 
@@ -27,15 +27,9 @@ To update, run `ng add kodon` again. Your changes are safe: if a new version tou
 <details>
 <summary>Or do it by hand</summary>
 
-1. Copy these files into one folder: [`toast.component.ts`](src/lib/toast.component.ts), [`toast.service.ts`](src/lib/toast.service.ts), [`provide-toast.ts`](src/lib/provide-toast.ts), [`toast.component.scss`](src/lib/toast.component.scss) and [`_toast-visuals.scss`](src/lib/_toast-visuals.scss).
+Copy these into one folder: [`toast.component.ts`](src/lib/toast.component.ts), [`toast-stack.ts`](src/lib/toast-stack.ts), [`toast.service.ts`](src/lib/toast.service.ts), [`provide-toast.ts`](src/lib/provide-toast.ts), [`toast.component.scss`](src/lib/toast.component.scss) and [`_toast-visuals.scss`](src/lib/_toast-visuals.scss).
 
-2. Install what they need, with the CDK for your version of Angular, 21 or 22:
-
-   ```bash
-   npm install ng-primitives @lucide/angular @angular/cdk@22
-   ```
-
-3. Add `provideKodonToast()` to the providers in your app config.
+That's all. Add `provideKodonToast()` to your app config when you want to change the [defaults](#configuration).
 
 </details>
 
@@ -145,6 +139,10 @@ You can show or dismiss a toast inside an `effect()`. The effect won't depend on
 
 While Angular renders a page on the server, toasts do nothing. Promises and resources you pass in still run.
 
+### Keyboard and screen readers
+
+Toasts appear in a live region, so screen readers announce them. F6 moves the focus to them, and F6 or Escape takes it back to where it was. Close a toast from the keyboard and the next one gets the focus, or the page if it was the last.
+
 ### Per-toast options
 
 Every method takes a second argument with `id`, `duration`, `icon` (a template), `placement`, `group` and `progress`. A number on its own is read as the duration.
@@ -218,20 +216,20 @@ Adjust them in `toast.component.scss`:
 
 ## How it works
 
-Toasts of different heights stack cleanly. Collapsed, every toast behind the front one is drawn at the front toast's height with its content hidden, so a long message never sticks out of the stack. Its real height is kept for when the stack expands.
+Toasts of different heights stack cleanly. Folded, a taller toast hangs lower behind the front one, and the end that would stick out is cut off, so every edge peeks out by the same amount. Toasts only ever move, scale and fade, which a phone can draw at full speed even in Low Power Mode.
 
 The animations use CSS transitions, not keyframes, so they can be interrupted mid-flight. If a new toast arrives while another is still entering, that one carries on from where it is instead of restarting.
 
 A toast that times out slides down and away. One closed with × pops: it swells a little, then shrinks into its centre. A swiped one carries on the way you sent it, at the speed of your finger, and fades. With reduced motion, they all just fade.
 
-Exit runs via the Web Animations API so the animation can complete before the DOM node is removed. A container-level pointer guard keeps the stack expanded during swipe gestures and exit animations.
+Exits run through the Web Animations API, so a toast is only removed once its animation is over. An open stack stays open while a toast is swiped or leaves, even if the pointer ends up outside it. On a touch screen, tapping a toast opens the stack and tapping anywhere else folds it.
 
-Dialogs open in the browser's top layer, where no `z-index` can reach them. While one is open, the toast container joins it there as a popover. A modal `<dialog>` also makes the rest of the page inert, so the container moves inside it and comes back out when it closes.
+Dialogs open in the browser's top layer, where no `z-index` can reach them. While one is open, the toasts join it there as a popover. A modal `<dialog>` also makes the rest of the page inert, so the toasts move inside it and come back out when it closes.
 
-Inspired by [Sonner](https://sonner.emilkowal.ski/) by Emil Kowalski and the [ng-primitives](https://ng-primitives.mintlify.app/) headless toast implementation.
+Inspired by [Sonner](https://sonner.emilkowal.ski/) by Emil Kowalski. Until 0.5.0 Kōdon was built on [ng-primitives](https://ng-primitives.mintlify.app/), and it still swipes and handles the keyboard the way ng-primitives does.
 
 ---
 
 ## License
 
-MIT © [George Kokkinis](https://kokkin.is)
+MIT © [George Kokkinis](https://kokkin.is). The icons are from [Lucide](https://lucide.dev), under the ISC License.

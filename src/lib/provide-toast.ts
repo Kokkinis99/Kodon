@@ -1,5 +1,4 @@
 import { InjectionToken, Provider } from '@angular/core';
-import { provideToastConfig } from 'ng-primitives/toast';
 
 export type KodonToastPlacement =
   | 'top-start'
@@ -27,15 +26,6 @@ export function getSwipeDirections(placement: KodonToastPlacement): KodonSwipeDi
   };
   return map[placement];
 }
-
-/** @internal The resolved defaults, for KodonToast to read. */
-export const KODON_TOAST_DEFAULTS = new InjectionToken<{
-  duration: number;
-  placement: KodonToastPlacement;
-  groupDuplicates: boolean;
-}>('KODON_TOAST_DEFAULTS', {
-  factory: () => ({ duration: 5000, placement: 'bottom-end', groupDuplicates: true })
-});
 
 export interface KodonToastConfig {
   /**
@@ -78,6 +68,22 @@ export interface KodonToastConfig {
   groupDuplicates?: boolean;
 }
 
+/** @internal The settings with every default filled in. */
+export const KODON_TOAST_CONFIG = new InjectionToken<Required<KodonToastConfig>>('KODON_TOAST_CONFIG', {
+  factory: () => withDefaults({})
+});
+
+function withDefaults(config: KodonToastConfig): Required<KodonToastConfig> {
+  return {
+    placement: config.placement ?? 'bottom-end',
+    duration: config.duration ?? 5000,
+    maxToasts: config.maxToasts ?? 3,
+    gap: config.gap ?? 14,
+    swipeThreshold: config.swipeThreshold ?? 100,
+    groupDuplicates: config.groupDuplicates ?? true
+  };
+}
+
 /**
  * Provide Kodon toast configuration for your application.
  *
@@ -94,21 +100,5 @@ export interface KodonToastConfig {
  * };
  */
 export function provideKodonToast(config: KodonToastConfig = {}): Provider[] {
-  const placement = config.placement ?? 'bottom-end';
-  const duration = config.duration ?? 5000;
-
-  return [
-    {
-      provide: KODON_TOAST_DEFAULTS,
-      useValue: { duration, placement, groupDuplicates: config.groupDuplicates ?? true }
-    },
-    provideToastConfig({
-      placement,
-      duration,
-      maxToasts: config.maxToasts ?? 3,
-      gap: config.gap ?? 14,
-      swipeThreshold: config.swipeThreshold ?? 100,
-      swipeDirections: getSwipeDirections(placement)
-    })
-  ];
+  return [{ provide: KODON_TOAST_CONFIG, useValue: withDefaults(config) }];
 }

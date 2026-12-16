@@ -19,17 +19,24 @@
   // Which way the stack grows: 1 for bottom placements (up), -1 for top ones (down).
   --kodon-y: 1;
 
-  // Position within the container - let ng-primitives container handle fixed positioning
+  // Its place within the stack, which toast-stack.ts fixes to a corner of the screen.
   position: absolute;
   bottom: 0;
   right: 0;
-  z-index: var(--ngp-toast-z-index, 1);
 
   // A finger swipes the toast. Without this the browser takes the gesture to scroll the page.
   touch-action: none;
+  // Nor does it flash a square over × when that's tapped.
+  -webkit-tap-highlight-color: transparent;
 
-  // Transition for when toasts beyond maxToasts become visible
-  transition: opacity var(--kodon-move);
+  // Cuts nothing off. Some folded toasts have a tighter shape (see below), and keep it until
+  // they're nearly back in place.
+  clip-path: inset(-100vmax);
+
+  // Opacity is for when toasts beyond maxToasts become visible
+  transition:
+    opacity var(--kodon-move),
+    clip-path 0s calc(var(--kodon-toast-duration) / 2);
 
   // Bottom placements sit clear of the home indicator on phones
   // (the inset is only non-zero with viewport-fit=cover).
@@ -37,7 +44,7 @@
     bottom: env(safe-area-inset-bottom);
   }
 
-  // Top placements hang down from the container and mirror every vertical movement.
+  // Top placements hang down from the stack and mirror every vertical movement.
   &[data-position-y='top'] {
     --kodon-y: -1;
     top: env(safe-area-inset-top);
@@ -45,12 +52,12 @@
   }
 
   // On a phone the toast spans the screen with 16px gutters, whatever the placement.
-  // The container keeps ng-primitives' 24px edge offset, so pull it back 8px.
+  // The stack sits 24px from the edge, so pull it back 8px.
   @media (max-width: 440px) {
     right: -8px;
   }
 
-  // Start placements: the container sits 24px from the left, so the toast hangs right of it.
+  // Start placements: the stack sits 24px from the left, so the toast hangs right of it.
   &[data-position-x='start'] {
     right: auto;
     left: 0;
@@ -60,8 +67,8 @@
     }
   }
 
-  // Centred placements: the container sits at 50% with no width of its own, so
-  // right: 0 put the toast entirely left of centre.
+  // Centred placements: the stack sits at 50% with no width of its own, so right: 0 would put
+  // the toast entirely left of centre.
   &[data-position-x='center'] {
     right: auto;
     left: 0;
@@ -90,6 +97,7 @@
   isolation: isolate;
 
   will-change: transform, opacity;
+  transform-origin: center calc(50% + 50% * var(--kodon-y)); // the edge the stack grows from
 
   transition:
     transform var(--kodon-move),
@@ -102,32 +110,24 @@
   }
 }
 
-// The card itself: background, border and shadow. It lives on a layer of its own so a
-// collapsed toast can take the front toast's height without changing its real height,
-// which ng-primitives measures to place the stack when it expands.
+// The card itself: background, border and shadow.
 .kodon-toast-content::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: auto -1px -1px;
-  height: calc(100% + 2px);
+  inset: -1px;
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: inherit;
   box-shadow: 0 4px 10px 0 rgba(10, 10, 10, 0.05);
   pointer-events: auto;
   transition:
-    height var(--kodon-move),
     background-color 200ms ease,
     border-color 200ms ease;
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
-}
-
-:host[data-position-y='top'] .kodon-toast-content::before {
-  inset: -1px -1px auto;
 }
 
 // The content fades in and out as a toast moves to and from the back of the stack.
@@ -142,7 +142,7 @@
   left: 0;
   right: 0;
   top: 100%;
-  height: var(--ngp-toast-gap, 14px);
+  height: var(--kodon-gap);
 }
 
 :host[data-position-y='top'][data-front='false'][data-expanded='true'] .kodon-toast-content::after {
@@ -150,60 +150,63 @@
   bottom: 100%;
 }
 
-// ng-primitives puts the toast in the page before it sets data-front. Until then it's held
-// just outside its place, and when data-front arrives it slides in.
+// A toast is in the page before Angular has rendered it and set data-front. Until then it's
+// held just outside its place, and when data-front arrives it slides in.
 :host:not([data-front]) .kodon-toast-content {
   opacity: 0;
   transform: translateY(calc(100% * var(--kodon-y)));
 }
 
-// Toasts behind the front one scale around the middle of the card as drawn, which for a
-// collapsed toast is the front toast's height, not its own.
-:host[data-front='false'] .kodon-toast-content {
-  transform-origin: center calc(100% - var(--ngp-toast-front-height, 0px) / 2);
-}
+// Folded, a toast behind the front one peeks out, a little smaller for each step back. A taller
+// one hangs lower behind it, so that every edge peeks out as far, and the end that would stick
+// out past the stack is cut off. Moving is all it does: a phone saving power redraws heights
+// only half as often as movement, and the edge would shake.
+:host[data-front='false'][data-expanded='false'] {
+  --scale: calc(1 - var(--kodon-behind) * 0.05);
+  // How far it moves, where 100% is its own height. Past 0 it sticks out.
+  --shift: calc(
+    var(--scale) * 100% - (1 + var(--scale)) / 2 * var(--kodon-front-height) - var(--kodon-behind) * var(--kodon-toast-peek)
+  );
+  --cut: min(0px, var(--shift) * 1000);
 
-:host[data-position-y='top'][data-front='false'] .kodon-toast-content {
-  transform-origin: center calc(var(--ngp-toast-front-height, 0px) / 2);
-}
+  clip-path: inset(-100vmax -100vmax var(--cut));
+  transition:
+    opacity var(--kodon-move),
+    clip-path 0s;
 
-// Collapsed, a toast behind the front one peeks out, a little smaller for each step back. It's
-// drawn at the front toast's height with its content hidden, so a taller one doesn't stick out.
-:host[data-front='false'][data-expanded='false'] .kodon-toast-content {
-  --behind: calc(var(--ngp-toast-index, 1) - 1);
-
-  transform:
-    translateY(calc(var(--behind) * var(--kodon-toast-peek) * -1 * var(--kodon-y)))
-    scale(calc(1 - var(--behind) * 0.05));
-  pointer-events: none;
-
-  &::before {
-    height: var(--ngp-toast-front-height, 0px);
+  .kodon-toast-content {
+    transform: translateY(calc(var(--shift) * var(--kodon-y))) scale(var(--scale));
+    pointer-events: none;
   }
 
-  > * {
+  .kodon-toast-content > * {
     opacity: 0;
   }
 }
 
+:host[data-position-y='top'][data-front='false'][data-expanded='false'] {
+  clip-path: inset(var(--cut) -100vmax -100vmax);
+}
+
 // When expanded (hover), show full stack
-:host[data-front='false'][data-expanded='true'] .kodon-toast-content {
-  transform: translateY(calc(var(--ngp-toast-offset, 0px) * -1 * var(--kodon-y))) scale(1);
+:host[data-front='false'][data-expanded='true'] {
+  // The tighter shape can stay until it's there. Any change before that makes iPhones skip.
+  transition-delay: 0s, calc(var(--kodon-toast-duration) + 50ms);
+
+  .kodon-toast-content {
+    transform: translateY(calc(var(--kodon-offset) * -1 * var(--kodon-y))) scale(1);
+  }
 }
 
 // =============================================================================
-// EXIT: slide down on timeout / close button (not swipe)
+// EXIT: slide, pop or swipe
 // =============================================================================
 //
-// The exit animation is driven by the Web Animations API (element.animate())
-// in KodonToastComponent, called synchronously before manager.dismiss() so
-// that setupExitAnimation's getAnimations() call (subtree:false, host only)
-// finds the running animation and waits for it before destroying the view.
-//
-// This rule stops the content's CSS transitions during exit so they don't
-// fight the WAAPI animation playing on the host element.
-:host[data-exit] .kodon-toast-content {
-  transition: none;
+// The exit animation runs on the host, through the Web Animations API in KodonToastComponent.
+// The toast is still there for a moment after that, and the next one's × may be right under it.
+:host[data-exit],
+:host[data-exit] .kodon-toast-content::before {
+  pointer-events: none;
 }
 
 // =============================================================================
@@ -214,16 +217,14 @@
 // also keeps its place in the open stack, even if the hover is lost mid-drag: going by
 // data-expanded here would fold it under the pointer. The front toast's offset is 0.
 :host[data-swiping='true'][data-front] .kodon-toast-content {
-  --x: calc(var(--ngp-toast-swipe-amount-x, 0px) / 1px);
-  --y: calc(var(--ngp-toast-swipe-amount-y, 0px) / 1px);
   // How far along it is in either direction: 0 for the first 20px, 1 at 200px
-  --distance: max(var(--x), var(--x) * -1, var(--y), var(--y) * -1);
+  --distance: max(var(--kodon-swipe-x), var(--kodon-swipe-x) * -1, var(--kodon-swipe-y), var(--kodon-swipe-y) * -1);
   --swiped: clamp(0, (var(--distance) / 200 - 0.1) / 0.9, 1);
 
   transition: none;
   transform:
-    translateX(var(--ngp-toast-swipe-amount-x, 0px))
-    translateY(calc(var(--ngp-toast-swipe-amount-y, 0px) - var(--ngp-toast-offset, 0px) * var(--kodon-y)));
+    translateX(calc(var(--kodon-swipe-x) * 1px))
+    translateY(calc(var(--kodon-swipe-y) * 1px - var(--kodon-offset) * var(--kodon-y)));
   opacity: calc(1 - var(--swiped) * 0.7);
   filter: blur(calc(var(--swiped) * 4px));
 }

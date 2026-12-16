@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * `ng add kodon`: copies Kōdon's files into the project, installs what they need and adds
- * provideKodonToast(). Run it again and it updates the files, unless that would undo your changes.
+ * `ng add kodon`: copies Kōdon's files into the project and adds provideKodonToast(). Run it
+ * again and it updates the files, unless that would undo your changes.
  *
  * It has no dependencies: "encapsulation" in collection.json makes the Angular CLI hand over
  * its own copies of @angular-devkit and @schematics.
@@ -9,31 +9,26 @@
 const { existsSync, readdirSync, readFileSync } = require('node:fs');
 const { join, posix } = require('node:path');
 const { SchematicsException, callRule } = require('@angular-devkit/schematics');
-const { NodePackageInstallTask, RunSchematicTask } = require('@angular-devkit/schematics/tasks');
+const { RunSchematicTask } = require('@angular-devkit/schematics/tasks');
 const { addRootProvider, readWorkspace } = require('@schematics/angular/utility');
 const { createDefaultPath } = require('@schematics/angular/utility/workspace');
 const fingerprint = require('./fingerprint');
 
 const PACKAGE = join(__dirname, '../..');
 const SOURCE = join(PACKAGE, 'src/lib');
-/** Projects get the versions Kōdon itself is developed with. */
-const { version, devDependencies: tested } = require('../../package.json');
+const { version } = require('../../package.json');
 /** The fingerprint of every file in every release. Written by scripts/releases.mjs. */
 const released = existsSync(join(__dirname, 'releases.json')) ? require('./releases.json') : {};
+/** What it installed up to 0.4.3, and doesn't need any more. */
+const FORMER_PACKAGES = ['ng-primitives', '@lucide/angular', '@angular/cdk', '@floating-ui/dom'];
 
 /** @param {{ project: string, path?: string, overwrite?: boolean }} options */
 exports.ngAdd = (options) => async (tree, context) => {
   const manifest = tree.readJson('/package.json');
-  const [angular] = versionOf(tree, manifest, '@angular/core');
+  const angular = angularVersion(tree, manifest);
   if (!angular) throw new SchematicsException(`Couldn't find Angular in package.json. Nothing was changed.`);
   if (angular < 21) {
     throw new SchematicsException(`Kōdon needs Angular 21 or later, and this project has ${angular}. Nothing was changed.`);
-  }
-  const [major, minor] = versionOf(tree, manifest, 'ng-primitives');
-  if (major === 0 && minor < 131) {
-    throw new SchematicsException(
-      `Kōdon needs ng-primitives 0.131 or later, and this project has 0.${minor}. Update it, then run this again. Nothing was changed.`,
-    );
   }
 
   const project = (await readWorkspace(tree)).projects.get(options.project);
@@ -53,40 +48,44 @@ exports.ngAdd = (options) => async (tree, context) => {
   }
 
   const isFirst = !found.home;
+  const former = found.usesPrimitives ? FORMER_PACKAGES.filter((name) => manifest.dependencies?.[name]) : [];
   const files = copyFiles(tree, home, options.overwrite);
-  const install = addPackages(tree, context, manifest, angular);
-  // A library has no app config, so the first time it's told where the provider goes.
-  const isProvided = isLibrary ? !isFirst : found.provided || (await addProvider(tree, context, options.project, home));
+  const isProvided =
+    found.provided || (isFirst && !isLibrary && (await addProvider(tree, context, options.project, home)));
 
-  // Printed by a task of its own, so it comes after the list of files and the install.
-  const message = report(files, home, { isFirst, isLibrary, isProvided });
-  context.addTask(new RunSchematicTask(PACKAGE, 'say', { message }), install && [install]);
+  // Printed by a task of its own, so it comes after the list of files.
+  const message = report(files, home, { isFirst, isProvided, former });
+  context.addTask(new RunSchematicTask(PACKAGE, 'say', { message }));
 };
 
 /** @param {{ message: string }} options */
 exports.say = ({ message }) => (_, context) => context.logger.info(message);
 
-/** The installed version, or else the one package.json asks for: "^22.3.0" is [22, 3, 0]. */
-function versionOf(tree, manifest, name) {
-  const installed = `/node_modules/${name}/package.json`;
+/** The major version installed, or else the one package.json asks for. */
+function angularVersion(tree, manifest) {
+  const installed = '/node_modules/@angular/core/package.json';
   const text = tree.exists(installed)
     ? tree.readJson(installed).version
-    : { ...manifest.devDependencies, ...manifest.dependencies }[name];
-  return (text?.match(/\d+/g) ?? []).map(Number);
+    : { ...manifest.devDependencies, ...manifest.dependencies }['@angular/core'];
+  return Number(text?.match(/\d+/)?.[0]);
 }
 
 /** Where Kōdon already is, and whether the app provides it. */
 function findKodon(tree, root) {
   /** @type {string | undefined} */
   let service;
+  let usesPrimitives = false;
   const providers = [];
   for (const file of typescriptFiles(tree.getDir(root))) {
     const text = tree.read(file)?.toString() ?? '';
-    if (/\bclass KodonToast\b/.test(text)) service = file;
+    if (/\bclass KodonToast\b/.test(text)) {
+      service = file;
+      usesPrimitives = text.includes('ng-primitives');
+    }
     if (/\bprovideKodonToast\(/.test(text)) providers.push(file);
   }
   const home = service && posix.dirname(service);
-  return { service, home, provided: providers.some((file) => posix.dirname(file) !== home) };
+  return { service, home, usesPrimitives, provided: providers.some((file) => posix.dirname(file) !== home) };
 }
 
 function* typescriptFiles(folder) {
@@ -137,28 +136,6 @@ function copyFiles(tree, home, overwrite) {
   return { created, updated, kept: files.filter((file) => file.isEdited && !overwrite) };
 }
 
-/** Adds the packages the project doesn't have, and returns the task that installs them. */
-function addPackages(tree, context, manifest, angular) {
-  const needed = {
-    // npm would pick the newest CDK, which refuses an older Angular.
-    '@angular/cdk': `^${angular}.0.0`,
-    '@angular/forms': manifest.dependencies?.['@angular/core'],
-    '@floating-ui/dom': tested['@floating-ui/dom'],
-    '@lucide/angular': tested['@lucide/angular'],
-    'ng-primitives': tested['ng-primitives'],
-  };
-  const present = { ...manifest.peerDependencies, ...manifest.devDependencies, ...manifest.dependencies };
-  const missing = Object.entries(needed).filter(([name]) => !present[name]);
-  if (!missing.length) return;
-
-  const all = [...Object.entries(manifest.dependencies ?? {}), ...missing];
-  manifest.dependencies = Object.fromEntries(all.sort(([a], [b]) => a.localeCompare(b)));
-  const text = tree.read('/package.json').toString();
-  const indent = text.match(/^[ \t]+/m)?.[0] ?? '  ';
-  tree.overwrite('/package.json', JSON.stringify(manifest, null, indent) + (text.endsWith('\n') ? '\n' : ''));
-  return context.addTask(new NodePackageInstallTask());
-}
-
 /** Adds provideKodonToast() to the app. False if the CLI can't tell where it goes. */
 async function addProvider(tree, context, project, home) {
   // The CLI finds the right file and we don't know which, so the import's path comes after.
@@ -190,7 +167,7 @@ function importPath(from, to) {
   return path.startsWith('.') ? path : `./${path}`;
 }
 
-function report({ created, updated, kept }, home, { isFirst, isLibrary, isProvided }) {
+function report({ created, updated, kept }, home, { isFirst, isProvided, former }) {
   const folder = home.slice(1);
   const changed = created.length + updated.length;
   const lines = [''];
@@ -213,15 +190,13 @@ function report({ created, updated, kept }, home, { isFirst, isLibrary, isProvid
     lines.push(`Kōdon ${version} is already in ${folder}, and up to date.`);
   }
   if (kept.length) lines.push(`Your changes to ${kept.map((file) => file.name).join(', ')} are still there.`);
+  if (former.length) {
+    lines.push('', `Kōdon doesn't need ${former.join(', ')} any more.`, 'If nothing else in your project does, you can uninstall them.');
+  }
 
-  if (!isProvided) {
-    lines.push(
-      '',
-      isLibrary
-        ? `One thing left: add provideKodonToast() to the providers of the app that uses it.`
-        : `One thing left: it wasn't clear where this app lists its providers, so add provideKodonToast() there yourself.`,
-      `It's in ${folder}/provide-toast.`,
-    );
+  // A library has no app config, and some apps keep their providers where the CLI can't tell.
+  if (isFirst && !isProvided) {
+    lines.push('', `To change the defaults, add provideKodonToast() to your app's providers. It's in ${folder}/provide-toast.`);
   }
   return lines.join('\n');
 }

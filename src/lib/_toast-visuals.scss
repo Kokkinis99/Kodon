@@ -43,9 +43,12 @@
     inset: -10px;
   }
 
-  &:hover {
-    opacity: 1;
-    background-color: var(--kodon-toast-close-hover-bg, rgba(0, 0, 0, 0.08));
+  // A phone would leave the × that moves in under your finger looking hovered.
+  @media (hover: hover) {
+    &:hover {
+      opacity: 1;
+      background-color: var(--kodon-toast-close-hover-bg, rgba(0, 0, 0, 0.08));
+    }
   }
 
   &:focus-visible {
@@ -53,13 +56,6 @@
     outline: 2px solid currentColor;
     outline-offset: 2px;
   }
-}
-
-// ng-primitives starts a swipe unless the pressed element itself is focusable. Pressing ×
-// lands on its icon, which isn't, so a swipe began and the click was lost if the pointer
-// moved a pixel. Presses go through the icon to the button instead.
-.kodon-toast-close > * {
-  pointer-events: none;
 }
 
 // Each variant's colors, used by the rules below.

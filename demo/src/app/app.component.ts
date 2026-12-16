@@ -56,7 +56,7 @@ import {
         </p>
 
         <p class="description body">
-          A Sonner-inspired toast component built on ng-primitives.
+          A Sonner-inspired toast component with no dependencies.
           Toasts stack, swipe away, and animate with CSS transitions you can interrupt.
         </p>
       </section>
@@ -142,13 +142,17 @@ import {
               </button>
             </div>
             <p class="body-sm setup-note">
-              It copies these files in, installs what they need and adds the provider.
+              It copies these files into your project and adds the provider.
               They’re yours to change. Run it again to update them.
             </p>
             <div class="file-list">
               <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/toast.component.ts" target="_blank" rel="noopener">
                 <svg lucideFileCode [size]="13" [strokeWidth]="2" />
                 toast.component.ts
+              </a>
+              <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/toast-stack.ts" target="_blank" rel="noopener">
+                <svg lucideFileCode [size]="13" [strokeWidth]="2" />
+                toast-stack.ts
               </a>
               <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/toast.service.ts" target="_blank" rel="noopener">
                 <svg lucideFileCode [size]="13" [strokeWidth]="2" />
@@ -180,8 +184,8 @@ this.toast.error('Something went wrong')</code></pre>
           <div class="setup-step">
             <p class="heading-tt step-label">Or do it by hand</p>
             <p class="body-sm setup-note">
-              Copy the files above, run <code class="inline-code">npm install ng-primitives &#64;lucide/angular &#64;angular/cdk&#64;22</code>
-              (or 21, to match your Angular) and add <code class="inline-code">provideKodonToast()</code> to your app config.
+              Copy the files above into one folder. That’s all. Add <code class="inline-code">provideKodonToast()</code>
+              to your app config when you want to change the defaults.
             </p>
           </div>
         </div>

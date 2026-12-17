@@ -14,6 +14,7 @@ import { KodonToast } from '../../../src/lib/toast.service';
 import { KodonToastVariant } from '../../../src/lib/toast.component';
 import { KodonToastPlacement } from '../../../src/lib/provide-toast';
 import {
+  LucideBell,
   LucideCircleCheck,
   LucideCircleX,
   LucideCopy,
@@ -23,8 +24,12 @@ import {
   LucideInfo,
   LucideLayers,
   LucideLoaderCircle,
+  LucideMoon,
+  LucideMousePointerClick,
   LucideRefreshCw,
   LucideRepeat,
+  LucideSun,
+  LucideTrash2,
   LucideTriangleAlert,
   LucideUpload
 } from '@lucide/angular';
@@ -32,13 +37,25 @@ import {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [LucideCircleCheck, LucideCircleX, LucideCopy, LucideDatabase, LucideFileCode, LucideGitBranch, LucideInfo, LucideLayers, LucideLoaderCircle, LucideRefreshCw, LucideRepeat, LucideTriangleAlert, LucideUpload],
+  imports: [LucideBell, LucideCircleCheck, LucideCircleX, LucideCopy, LucideDatabase, LucideFileCode, LucideGitBranch, LucideInfo, LucideLayers, LucideLoaderCircle, LucideMoon, LucideMousePointerClick, LucideRefreshCw, LucideRepeat, LucideSun, LucideTrash2, LucideTriangleAlert, LucideUpload],
   template: `
     <main class="container">
       <section class="page-intro">
         <header class="header">
           <span class="heading-sm">Kōdon</span>
           <div class="options">
+            <button
+              class="icon-button"
+              type="button"
+              [attr.aria-label]="isDark() ? 'Turn the lights on' : 'Turn the lights off'"
+              (click)="switchLights()"
+            >
+              @if (isDark()) {
+                <svg lucideSun [size]="16" [strokeWidth]="2" class="icon-enter" />
+              } @else {
+                <svg lucideMoon [size]="16" [strokeWidth]="2" class="icon-enter" />
+              }
+            </button>
             <a
               class="icon-button"
               href="https://github.com/Kokkinis99/kodon"
@@ -80,6 +97,14 @@ import {
               <svg lucideInfo [size]="16" [strokeWidth]="2.5" />
               Info
             </button>
+            <button class="stack-btn" [class.deleted]="isDeleted()" (click)="deleteMe()">
+              <svg lucideTrash2 [size]="16" [strokeWidth]="2" />
+              Delete me
+            </button>
+            <button class="stack-btn" (click)="showAction()">
+              <svg lucideMousePointerClick [size]="16" [strokeWidth]="2" />
+              Action
+            </button>
             <button class="stack-btn" (click)="showPromise()">
               <svg lucideLoaderCircle [size]="16" [strokeWidth]="2" />
               Promise
@@ -103,6 +128,10 @@ import {
             <button class="stack-btn" (click)="showStack()">
               <svg lucideLayers [size]="16" [strokeWidth]="2" />
               Stack
+            </button>
+            <button class="stack-btn bell-btn" (click)="setBell()">
+              <svg lucideBell [size]="16" [strokeWidth]="2" />
+              Bell
             </button>
           </div>
 
@@ -162,6 +191,10 @@ import {
                 <svg lucideFileCode [size]="13" [strokeWidth]="2" />
                 provide-toast.ts
               </a>
+              <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/bell.ts" target="_blank" rel="noopener">
+                <svg lucideFileCode [size]="13" [strokeWidth]="2" />
+                bell.ts
+              </a>
               <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/toast.component.scss" target="_blank" rel="noopener">
                 <svg lucideFileCode [size]="13" [strokeWidth]="2" />
                 toast.component.scss
@@ -169,6 +202,10 @@ import {
               <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/_toast-visuals.scss" target="_blank" rel="noopener">
                 <svg lucideFileCode [size]="13" [strokeWidth]="2" />
                 _toast-visuals.scss
+              </a>
+              <a class="file-link" href="https://github.com/Kokkinis99/kodon/blob/main/src/lib/_toast-colors.scss" target="_blank" rel="noopener">
+                <svg lucideFileCode [size]="13" [strokeWidth]="2" />
+                _toast-colors.scss
               </a>
             </div>
           </div>
@@ -195,9 +232,15 @@ this.toast.error('Something went wrong')</code></pre>
 
           <p class="body docs-body">
             The files are split on purpose.
-            <code class="inline-code">_toast-visuals.scss</code> owns colors, typography, and variant styles.
-            <code class="inline-code">toast.component.scss</code> owns animations, stacking, and layout.
-            You can rework the visuals without touching the animation logic, or replace both entirely.
+            <code class="inline-code">_toast-colors.scss</code> owns the colors,
+            <code class="inline-code">_toast-visuals.scss</code> the text, icons and buttons, and
+            <code class="inline-code">toast.component.scss</code> the animations, stacking, and layout.
+            You can rework the looks without touching the animation logic, or replace all of it.
+          </p>
+
+          <p class="body docs-body">
+            Toasts are dark wherever your page’s <code class="inline-code">color-scheme</code> is.
+            Try the switch at the top.
           </p>
 
           <div class="code-pair">
@@ -498,6 +541,12 @@ this.toast.error('Something went wrong')</code></pre>
         aspect-ratio: auto;
       }
     }
+    /* Deleted, but not for long. It leaves its place open, so nothing jumps. */
+    .stack-btn.deleted {
+      visibility: hidden;
+      opacity: 0;
+      scale: 0.9;
+    }
     .stack-btn {
       display: inline-flex;
       align-items: center;
@@ -515,7 +564,17 @@ this.toast.error('Something went wrong')</code></pre>
       transition:
         transform var(--duration-fast) var(--ease-out-quart),
         background var(--duration-standard) var(--ease-out-quad),
-        border-color var(--duration-standard) var(--ease-out-quad);
+        border-color var(--duration-standard) var(--ease-out-quad),
+        opacity var(--duration-standard) var(--ease-out-quad),
+        scale var(--duration-slow) var(--ease-out-quart),
+        visibility var(--duration-standard);
+    }
+
+    /* Phones are silent once you've left the page. */
+    @media (hover: none) {
+      .bell-btn {
+        display: none;
+      }
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -771,14 +830,80 @@ export class AppComponent {
   }
   private readonly lastCall = signal(`this.toast.success('Changes saved')`);
 
+  private readonly rings = signal(false);
+
   readonly snippet = computed(() => {
     const placement = this.placement();
-    const config =
-      placement === 'bottom-end'
-        ? 'provideKodonToast()'
-        : `provideKodonToast({ placement: '${placement}' })`;
-    return `// app.config.ts\n${config}\n\n// anywhere\n${this.lastCall()}`;
+    const options = [];
+    if (placement !== 'bottom-end') options.push(`placement: '${placement}'`);
+    if (this.rings()) options.push('bell: true');
+    const config = options.length ? `{ ${options.join(', ')} }` : '';
+    return `// app.config.ts\nprovideKodonToast(${config})\n\n// anywhere\n${this.lastCall()}`;
   });
+
+  private show(call: string, { rings = false } = {}): void {
+    this.rings.set(rings);
+    this.lastCall.set(call);
+  }
+
+  readonly isDark = signal(matchMedia('(prefers-color-scheme: dark)').matches);
+
+  switchLights(): void {
+    this.isDark.update(dark => !dark);
+    document.documentElement.style.colorScheme = this.isDark() ? 'dark' : 'light';
+    this.toast.info(this.isDark() ? 'Lights off' : 'Lights on', { id: 'lights', placement: this.placement() });
+  }
+
+  readonly isDeleted = signal(false);
+
+  deleteMe(): void {
+    this.isDeleted.set(true);
+    this.toast.undo(
+      'Button deleted',
+      {
+        commit: () => Promise.reject(new Error('Nice try')),
+        undo: () => this.isDeleted.set(false),
+        error: 'Nice try. The server said no, so it’s back'
+      },
+      { placement: this.placement() }
+    );
+    this.show(`this.messages.update(all => all.filter(m => m !== message))
+
+// the real delete waits for the toast to close; Undo or Ctrl+Z cancels it
+this.toast.undo('Message deleted', {
+  commit: () => this.api.delete(message.id),
+  undo: () => this.messages.update(all => [...all, message]),
+  error: 'Could not delete the message'
+})`);
+  }
+
+  showAction(): void {
+    this.toast.info('New version available', {
+      placement: this.placement(),
+      action: { label: 'Reload', onClick: () => location.reload() }
+    });
+    this.show(`this.toast.info('New version available', {
+  action: { label: 'Reload', onClick: () => location.reload() }
+})`);
+  }
+
+  private isBellSet = false;
+
+  setBell(): void {
+    const options = { id: 'bell', placement: this.placement() };
+    this.toast.loading('Now go to another tab…', options);
+    this.show(`// rings if you're in another tab when this arrives
+this.toast.success('Your export is ready')`, { rings: true });
+    if (this.isBellSet) return;
+    this.isBellSet = true;
+    const onLeave = () => {
+      if (!document.hidden) return;
+      document.removeEventListener('visibilitychange', onLeave);
+      this.isBellSet = false;
+      setTimeout(() => this.toast.success('Ding! Welcome back', options), 1500);
+    };
+    document.addEventListener('visibilitychange', onLeave);
+  }
 
   private pick<T>(list: T[]): T {
     return list[Math.floor(Math.random() * list.length)];
@@ -787,7 +912,7 @@ export class AppComponent {
   showToast(variant: Exclude<KodonToastVariant, 'loading'>): void {
     const message = this.pick(this.messages[variant]);
     this.toast.show({ message, variant, placement: this.placement() });
-    this.lastCall.set(`this.toast.${variant}('${message.replace(/'/g, "\\'")}')`);
+    this.show(`this.toast.${variant}('${message.replace(/'/g, "\\'")}')`);
   }
 
   async copyCommand(): Promise<void> {
@@ -814,7 +939,7 @@ export class AppComponent {
       },
       { placement: this.placement() }
     );
-    this.lastCall.set(`this.toast.promise(upload(), {
+    this.show(`this.toast.promise(upload(), {
   loading: 'Uploading 3 photos…',
   success: n => \`\${n} photos uploaded\`,
   error: 'Upload failed. Check your connection and try again.'
@@ -832,7 +957,7 @@ export class AppComponent {
     const [variant, message] = steps[this.syncStep % steps.length];
     this.syncStep++;
     this.toast.show({ id: 'sync', variant, message, placement: this.placement() });
-    this.lastCall.set(`// same id: the toast on screen changes, nothing stacks
+    this.show(`// same id: the toast on screen changes, nothing stacks
 this.toast.show({ id: 'sync', variant: '${variant}', message: '${message}' })`);
   }
 
@@ -841,7 +966,7 @@ this.toast.show({ id: 'sync', variant: '${variant}', message: '${message}' })`);
     for (let i = 0; i < 3; i++) {
       setTimeout(() => this.toast.error('Could not reach the server', { placement: this.placement() }), i * 450);
     }
-    this.lastCall.set(`// identical toasts collapse on their own: one toast, ×3
+    this.show(`// identical toasts collapse on their own: one toast, ×3
 this.toast.error('Could not reach the server')
 
 // different text? give them the same group
@@ -860,7 +985,7 @@ this.toast.error(\`Could not save \${file.name}\`, { group: 'save' })`);
       clearInterval(tick);
       setTimeout(() => this.toast.success('report.pdf uploaded', { id, placement: this.placement() }), 250);
     }, 220);
-    this.lastCall.set(`// a bar that follows a signal from 0 to 1
+    this.show(`// a bar that follows a signal from 0 to 1
 progress = signal(0)
 this.toast.loading('Uploading report.pdf…', { progress })`);
   }
@@ -875,21 +1000,25 @@ this.toast.loading('Uploading report.pdf…', { progress })`);
       )
   });
   private reportToast?: { stop(): void };
+  private reportPlacement?: KodonToastPlacement;
 
   reloadReport(): void {
     this.reportVersion.update(v => v + 1);
-    // Followed afresh on each click only so the toast uses the placement picked above.
-    this.reportToast?.stop();
-    this.reportToast = this.toast.resource(
-      this.report,
-      {
-        loading: 'Loading the report…',
-        success: rows => `Report ready: ${rows} rows`,
-        error: 'The report timed out. Try again.'
-      },
-      { id: 'report', placement: this.placement(), injector: this.injector }
-    );
-    this.lastCall.set(`report = httpResource(() => '/api/report')
+    // Followed once, and afresh only when another placement has been picked above.
+    if (this.reportPlacement !== this.placement()) {
+      this.reportPlacement = this.placement();
+      this.reportToast?.stop();
+      this.reportToast = this.toast.resource(
+        this.report,
+        {
+          loading: 'Loading the report…',
+          success: rows => `Report ready: ${rows} rows`,
+          error: 'The report timed out. Try again.'
+        },
+        { placement: this.placement(), injector: this.injector }
+      );
+    }
+    this.show(`report = httpResource(() => '/api/report')
 
 // follows it: loading, then ready or failed, on every reload
 this.toast.resource(this.report, {

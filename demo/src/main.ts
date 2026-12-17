@@ -8,7 +8,8 @@ bootstrapApplication(AppComponent, {
       placement: 'bottom-end',
       duration: 5000,
       maxToasts: 5,
-      gap: 14
+      gap: 14,
+      bell: true
     })
   ]
 }).catch(err => console.error(err));

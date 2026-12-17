@@ -35,7 +35,10 @@ export class KodonToastStack {
   /** Newest first. One that's leaving stays in here until it's gone. */
   readonly toasts = signal<readonly KodonToastComponent[]>([]);
 
-  /** Opened out so every toast can be read, while a mouse is over it or once a finger has tapped it. */
+  /**
+   * Opened out so every toast can be read: while a mouse is over it or the keyboard is in it,
+   * or once a finger has tapped it.
+   */
   readonly expanded = signal(false);
 
   private readonly _document: Document;
@@ -86,6 +89,14 @@ export class KodonToastStack {
       if (pointerType === 'mouse' || (event.target as Element).closest(CONTROLS)) return;
       this._isTapped = true;
       this.expanded.set(true);
+    });
+
+    // A click on × puts the focus there too, but only the keyboard's shows, and opens the stack.
+    el.addEventListener('focusin', () => {
+      if (this._hasKeyboard()) this.expanded.set(true);
+    });
+    el.addEventListener('focusout', event => {
+      if (!el.contains(event.relatedTarget as Node | null)) this._fold();
     });
 
     // Inside a dialog (see _raise), a press on a toast isn't a press on the dialog. Some
@@ -141,7 +152,13 @@ export class KodonToastStack {
 
   /** Folds the stack once nothing keeps it open. */
   private _fold(): void {
-    if (!this._isTapped && !this._lingering && !this.toasts().some(toast => toast.held())) this._close();
+    const isInUse = this._isTapped || this._lingering || this._hasKeyboard();
+    if (!isInUse && !this.toasts().some(toast => toast.held())) this._close();
+  }
+
+  private _hasKeyboard(): boolean {
+    const el = this.element;
+    return el.matches(':focus-visible') || !!el.querySelector(':focus-visible');
   }
 
   private _close(): void {

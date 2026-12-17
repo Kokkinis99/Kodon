@@ -66,6 +66,12 @@ export interface KodonToastConfig {
    * @default true
    */
   groupDuplicates?: boolean;
+
+  /**
+   * Ring a soft bell when a toast arrives in a tab that's out of view.
+   * @default false
+   */
+  bell?: boolean;
 }
 
 /** @internal The settings with every default filled in. */
@@ -80,7 +86,8 @@ function withDefaults(config: KodonToastConfig): Required<KodonToastConfig> {
     maxToasts: config.maxToasts ?? 3,
     gap: config.gap ?? 14,
     swipeThreshold: config.swipeThreshold ?? 100,
-    groupDuplicates: config.groupDuplicates ?? true
+    groupDuplicates: config.groupDuplicates ?? true,
+    bell: config.bell ?? false
   };
 }
 

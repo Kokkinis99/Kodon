@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 - 2026-12-17
+
+- `toast.undo()`, for deletes people can take back. The real delete waits until the toast has closed, and Undo or Ctrl+Z cancels it. The button runs out along with the time. Deletes with the same message share one toast, and if one fails, it's put back.
+- Action buttons: pass `action: { label: 'Reload', onClick: … }` to any toast.
+- Dark mode. Toasts follow the page's `color-scheme`, as Angular Material's themes do.
+- A bell, for toasts that arrive while you're in another tab. It's off until you pass `bell: true` to `provideKodonToast()`.
+- When more toasts arrive than fit, the ones at the back wait for their turn. They used to time out without ever being seen.
+- A loading toast from `toast.resource()` closes when its component goes away, or when you call `stop()`. It used to stay until someone closed it.
+- The stack opens while the keyboard's focus is in it, and nothing times out in the meantime.
+
+Changed: if your page has a dark `color-scheme`, its toasts are dark now. Colors you've set yourself are used in both, unless you set them with `light-dark()`. Behind a hovered × there's a tint of the toast's own color, instead of grey.
+
+To update, run `ng add kodon`, or copy all the files again. `bell.ts` and `_toast-colors.scss` are new, and the colors have moved there from `_toast-visuals.scss`. If you've edited any of the files, commit them, add `--overwrite` and put your edits back from the git diff.
+
 ## 0.5.1 - 2026-12-17
 
 New README, npm description and promo video. The toasts are the same as in 0.5.0, so there's nothing to update.

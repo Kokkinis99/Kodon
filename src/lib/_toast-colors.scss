@@ -1,0 +1,97 @@
+/**
+ * Kodon Toast - The colors of each variant, in light and dark
+ * Every color is a variable with its default beside it. Set the variable on :root, or under
+ * a theme class on <html>, to change it. One declared on :host in here would always win,
+ * because a toast's own value beats an inherited one.
+ */
+
+:host[data-variant='error'] {
+  --kodon-bg: var(--kodon-toast-error-bg, hsl(0 84% 97%));
+  --kodon-border: var(--kodon-toast-error-border, hsl(0 84% 88%));
+  --kodon-text: var(--kodon-toast-error-text, hsl(0 84% 28%));
+  --kodon-icon: var(--kodon-toast-error-icon, hsl(0 84% 50%));
+
+  --kodon-dark-bg: var(--kodon-toast-error-bg, hsl(0 48% 11%));
+  --kodon-dark-border: var(--kodon-toast-error-border, hsl(0 46% 22%));
+  --kodon-dark-text: var(--kodon-toast-error-text, hsl(0 84% 88%));
+  --kodon-dark-icon: var(--kodon-toast-error-icon, hsl(0 84% 65%));
+}
+
+:host[data-variant='success'] {
+  --kodon-bg: var(--kodon-toast-success-bg, hsl(142 76% 96%));
+  --kodon-border: var(--kodon-toast-success-border, hsl(142 76% 82%));
+  --kodon-text: var(--kodon-toast-success-text, hsl(142 76% 18%));
+  --kodon-icon: var(--kodon-toast-success-icon, hsl(142 76% 36%));
+
+  --kodon-dark-bg: var(--kodon-toast-success-bg, hsl(142 44% 8%));
+  --kodon-dark-border: var(--kodon-toast-success-border, hsl(142 42% 17%));
+  --kodon-dark-text: var(--kodon-toast-success-text, hsl(142 60% 85%));
+  --kodon-dark-icon: var(--kodon-toast-success-icon, hsl(142 60% 50%));
+}
+
+:host[data-variant='warning'] {
+  --kodon-bg: var(--kodon-toast-warning-bg, hsl(38 92% 96%));
+  --kodon-border: var(--kodon-toast-warning-border, hsl(38 92% 78%));
+  --kodon-text: var(--kodon-toast-warning-text, hsl(38 92% 22%));
+  --kodon-icon: var(--kodon-toast-warning-icon, hsl(38 92% 42%));
+
+  --kodon-dark-bg: var(--kodon-toast-warning-bg, hsl(38 56% 8%));
+  --kodon-dark-border: var(--kodon-toast-warning-border, hsl(38 54% 18%));
+  --kodon-dark-text: var(--kodon-toast-warning-text, hsl(38 92% 85%));
+  --kodon-dark-icon: var(--kodon-toast-warning-icon, hsl(38 92% 56%));
+}
+
+:host[data-variant='info'] {
+  --kodon-bg: var(--kodon-toast-info-bg, hsl(217 91% 97%));
+  --kodon-border: var(--kodon-toast-info-border, hsl(217 91% 84%));
+  --kodon-text: var(--kodon-toast-info-text, hsl(217 91% 26%));
+  --kodon-icon: var(--kodon-toast-info-icon, hsl(217 91% 52%));
+
+  --kodon-dark-bg: var(--kodon-toast-info-bg, hsl(217 48% 12%));
+  --kodon-dark-border: var(--kodon-toast-info-border, hsl(217 44% 25%));
+  --kodon-dark-text: var(--kodon-toast-info-text, hsl(217 91% 89%));
+  --kodon-dark-icon: var(--kodon-toast-info-icon, hsl(217 91% 67%));
+}
+
+:host[data-variant='loading'] {
+  --kodon-bg: var(--kodon-toast-loading-bg, hsl(0 0% 100%));
+  --kodon-border: var(--kodon-toast-loading-border, hsl(0 0% 89%));
+  --kodon-text: var(--kodon-toast-loading-text, hsl(0 0% 15%));
+  --kodon-icon: var(--kodon-toast-loading-icon, hsl(0 0% 45%));
+
+  --kodon-dark-bg: var(--kodon-toast-loading-bg, hsl(0 0% 10%));
+  --kodon-dark-border: var(--kodon-toast-loading-border, hsl(0 0% 20%));
+  --kodon-dark-text: var(--kodon-toast-loading-text, hsl(0 0% 93%));
+  --kodon-dark-icon: var(--kodon-toast-loading-icon, hsl(0 0% 63%));
+}
+
+// Not before the variant is set: the border would start out black and fade to its color.
+:host[data-variant] .kodon-toast-content {
+  color: var(--kodon-text);
+
+  &::before {
+    background-color: var(--kodon-bg);
+    border-color: var(--kodon-border);
+  }
+}
+
+.kodon-toast-icon {
+  color: var(--kodon-icon);
+}
+
+// Dark wherever the page is, going by its color-scheme. Browsers from before mid-2024 don't
+// know light-dark(), and show the light colors on every page.
+@supports (color: light-dark(red, red)) {
+  :host[data-variant] .kodon-toast-content {
+    color: light-dark(var(--kodon-text), var(--kodon-dark-text));
+
+    &::before {
+      background-color: light-dark(var(--kodon-bg), var(--kodon-dark-bg));
+      border-color: light-dark(var(--kodon-border), var(--kodon-dark-border));
+    }
+  }
+
+  .kodon-toast-icon {
+    color: light-dark(var(--kodon-icon), var(--kodon-dark-icon));
+  }
+}

@@ -6,7 +6,7 @@
 ng add kodon
 ```
 
-Toasts stack, expand on hover, swipe away, and animate with CSS transitions you can interrupt. Repeats collapse into one toast with a count, and a toast can follow a promise, an Observable, a `resource()` or a progress signal.
+Toasts stack, expand on hover, swipe away, and animate with CSS transitions you can interrupt. Repeats collapse into one toast with a count. A toast can follow a promise, an Observable, a `resource()` or a progress signal, and it can hold a delete back until it's too late to undo.
 
 Live demo: [kodon.kokkin.is](https://kodon.kokkin.is)
 
@@ -18,7 +18,7 @@ Live demo: [kodon.kokkin.is](https://kodon.kokkin.is)
 
 ## Install
 
-`ng add kodon` copies six files into `src/app/kodon` and adds `provideKodonToast()` to your app config. It installs nothing else, and Kōdon itself doesn't stay in your `package.json`. It works with Angular 21 and 22.
+`ng add kodon` copies eight files into `src/app/kodon` and adds `provideKodonToast()` to your app config. It installs nothing else, and Kōdon itself doesn't stay in your `package.json`. It works with Angular 21 and 22.
 
 For another folder, add `--path src/app/shared/kodon`.
 
@@ -27,7 +27,7 @@ To update, run `ng add kodon` again. Your changes are safe: if a new version tou
 <details>
 <summary>Or do it by hand</summary>
 
-Copy these into one folder: [`toast.component.ts`](src/lib/toast.component.ts), [`toast-stack.ts`](src/lib/toast-stack.ts), [`toast.service.ts`](src/lib/toast.service.ts), [`provide-toast.ts`](src/lib/provide-toast.ts), [`toast.component.scss`](src/lib/toast.component.scss) and [`_toast-visuals.scss`](src/lib/_toast-visuals.scss).
+Copy these into one folder: [`toast.component.ts`](src/lib/toast.component.ts), [`toast-stack.ts`](src/lib/toast-stack.ts), [`toast.service.ts`](src/lib/toast.service.ts), [`provide-toast.ts`](src/lib/provide-toast.ts), [`bell.ts`](src/lib/bell.ts), [`toast.component.scss`](src/lib/toast.component.scss), [`_toast-visuals.scss`](src/lib/_toast-visuals.scss) and [`_toast-colors.scss`](src/lib/_toast-colors.scss).
 
 That's all. Add `provideKodonToast()` to your app config when you want to change the [defaults](#configuration).
 
@@ -42,6 +42,52 @@ this.toast.success('Changes saved')
 this.toast.error('Something went wrong')
 this.toast.warning('Session expiring soon')
 this.toast.info('New version available')
+```
+
+### Undo
+
+`toast.undo()` holds a delete back until its toast has closed, so Undo has nothing to repair. Take the thing off the screen yourself and leave the rest to the toast:
+
+```typescript
+delete(message: Message) {
+  this.messages.update(all => all.filter(m => m !== message))
+
+  this.toast.undo('Message deleted', {
+    commit: () => this.http.delete(`/api/messages/${message.id}`, { keepalive: true }),
+    undo: () => this.messages.update(all => [...all, message]),
+    error: 'Could not delete the message'
+  })
+}
+```
+
+Undo is the button in the toast, or Ctrl+Z (⌘Z on a Mac). In a text field, Ctrl+Z stays with the text. Deletes with the same message share one toast, and each undo takes back the latest.
+
+`commit` runs once the toast has timed out or been closed. It can return a promise or an Observable, and if it fails, `undo` puts things back and a toast shows the `error`. Leave `error` out and the failure goes to your `ErrorHandler`.
+
+If someone closes the page first, `commit` runs on the way out, and `keepalive: true` lets the request finish after the page is gone. On Angular 21 that needs `provideHttpClient(withFetch())`.
+
+People get 8 seconds, or your `duration` if it's longer. Pass `label` to call the button something else.
+
+### Action buttons
+
+```typescript
+this.toast.info('New version available', {
+  action: { label: 'Reload', onClick: () => location.reload() }
+})
+```
+
+The toast closes after that, unless `onClick` updates it. A Retry can turn its own error back into a loading toast:
+
+```typescript
+async save() {
+  this.toast.loading('Saving…', { id: 'save' })
+  try {
+    await this.api.save(this.draft())
+    this.toast.success('Saved', { id: 'save' })
+  } catch {
+    this.toast.error('Could not save', { id: 'save', action: { label: 'Retry', onClick: () => this.save() } })
+  }
+}
 ```
 
 ### Promises
@@ -80,7 +126,7 @@ constructor() {
 }
 ```
 
-Call it in a constructor or field initializer and it stops along with the component. Anywhere else, pass `{ injector }` or call the `stop()` it returns. An `httpResource` made with `reportProgress: true` shows a progress bar while it loads.
+Call it in a constructor or field initializer and it stops along with the component, closing the toast if that was still loading. Anywhere else, pass `{ injector }` or call the `stop()` it returns. An `httpResource` made with `reportProgress: true` shows a progress bar while it loads.
 
 ### Progress
 
@@ -117,7 +163,19 @@ this.toast.success('All 12 files synced', { id: 'sync' })
 
 `loading()` toasts stay until you update or dismiss them. So does any toast with `duration: Infinity`.
 
-Toasts pause while the tab is hidden, as well as while the stack is hovered, so none time out unseen.
+Toasts wait while the stack is hovered and while the tab is hidden. If more arrive than fit, the ones at the back wait for their turn. So none time out unseen.
+
+### The bell
+
+Kōdon is Greek for bell, so it has one. It's off until you turn it on:
+
+```typescript
+provideKodonToast({ bell: true })
+```
+
+It rings softly when a toast arrives in a tab you're not looking at, or when a loading toast there is done. The toast is still there when you come back.
+
+Browsers allow no sound until someone has clicked or typed on the page. Don't count on it on phones, which tend to go quiet once you leave.
 
 ### Dismissing
 
@@ -131,7 +189,7 @@ this.toast.dismiss()   // all of them
 
 Toasts show above native modals, Angular Material and CDK dialogs, menus, and fullscreen elements. You can click and swipe them there, and a toast fired from a dialog stays on screen when the dialog closes. There's nothing to set up.
 
-The one exception is a fullscreen `<video>`: the toast shows, but the browser blocks clicks on everything outside the video.
+There are two exceptions. Over a fullscreen `<video>` the toast shows, but the browser blocks clicks on everything outside the video. And a modal `<dialog>` inside a shadow root covers the toasts.
 
 ### In effects and on the server
 
@@ -141,11 +199,11 @@ While Angular renders a page on the server, toasts do nothing. Promises and reso
 
 ### Keyboard and screen readers
 
-Toasts appear in a live region, so screen readers announce them. F6 moves the focus to them, and F6 or Escape takes it back to where it was. Close a toast from the keyboard and the next one gets the focus, or the page if it was the last.
+Toasts appear in a live region, so screen readers announce them. F6 moves the focus to them, and F6 or Escape takes it back to where it was. While it's there, the stack is open and nothing times out. Close a toast from the keyboard and the next one gets the focus, or the page if it was the last.
 
 ### Per-toast options
 
-Every method takes a second argument with `id`, `duration`, `icon` (a template), `placement`, `group` and `progress`. A number on its own is read as the duration.
+Every method takes a second argument with `id`, `duration`, `icon` (a template), `placement`, `group`, `progress` and `action`. A number on its own is read as the duration.
 
 ---
 
@@ -158,7 +216,8 @@ provideKodonToast({
   maxToasts: 3,            // max visible at once
   gap: 14,                 // gap between expanded toasts (px)
   swipeThreshold: 100,     // swipe distance before dismiss (px)
-  groupDuplicates: true    // collapse identical toasts into one with a count
+  groupDuplicates: true,   // collapse identical toasts into one with a count
+  bell: false              // ring when a toast arrives in a hidden tab
 })
 ```
 
@@ -176,7 +235,19 @@ On phones, bottom toasts sit above the home indicator. For that, your viewport m
 
 ## Customisation
 
-The files are split on purpose. `_toast-visuals.scss` owns colors, typography, and variant styles. `toast.component.scss` owns animations, stacking, and layout. You can rework the visuals without touching the animation logic, or replace both entirely.
+The files are split on purpose. `_toast-colors.scss` owns the colors, `_toast-visuals.scss` the text, icons and buttons, and `toast.component.scss` the animations, stacking, and layout. You can rework the looks without touching the animation logic, or replace all of it.
+
+### Dark mode
+
+Toasts follow your page's `color-scheme`, as Angular Material's themes do. If your dark class doesn't set it yet, add it. Scrollbars and form fields go by it too:
+
+```scss
+.dark {
+  color-scheme: dark;
+}
+```
+
+For dark toasts on a light page, set it on the toasts alone: `[data-kodon-toasts] { color-scheme: dark; }`.
 
 ### Colors
 
@@ -184,19 +255,21 @@ Override them in your global styles, or edit the file itself:
 
 ```scss
 :root {
-  --kodon-toast-success-bg: hsl(142 76% 96%);
-  --kodon-toast-success-border: hsl(142 76% 82%);
-  --kodon-toast-success-text: hsl(142 76% 18%);
-  --kodon-toast-success-icon: hsl(142 76% 36%);
+  --kodon-toast-success-bg: light-dark(hsl(142 76% 96%), hsl(142 44% 8%));
+  --kodon-toast-success-border: light-dark(hsl(142 76% 82%), hsl(142 42% 17%));
+  --kodon-toast-success-text: light-dark(hsl(142 76% 18%), hsl(142 60% 85%));
+  --kodon-toast-success-icon: light-dark(hsl(142 76% 36%), hsl(142 60% 50%));
 
   /* same for error, warning, info and loading */
 
   /* behind the × on hover */
-  --kodon-toast-close-hover-bg: rgba(0, 0, 0, 0.08);
+  --kodon-toast-close-hover-bg: rgb(128 128 128 / 0.2);
 }
 ```
 
-Those are the defaults, so set only the ones you want to change. For a dark theme, set them again under your dark class or media query. The class needs to be on `<html>` or `<body>`, because toasts are added to `<body>`, outside your app's root element.
+Those are the defaults, apart from the last, so set only the ones you want to change. A color without `light-dark()` is used in both themes. Browsers from before mid-2024 don't know `light-dark()`, so if you support those, set the dark colors again under your dark class instead.
+
+They need to be on `<html>` or `<body>`, because toasts are added to `<body>`, outside your app's root element.
 
 ### Stacking, layout, and motion
 

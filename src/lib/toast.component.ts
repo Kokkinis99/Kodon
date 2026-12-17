@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   InjectionToken,
+  NgZone,
   OnDestroy,
   Signal,
   TemplateRef,
@@ -21,6 +22,16 @@ export type KodonToastVariant = 'error' | 'success' | 'info' | 'warning' | 'load
 /** How a toast leaves when it isn't swiped: slide down and away, or pop in place. */
 export type KodonToastExit = 'slide' | 'pop';
 
+/** A button in the toast, beside the ×. */
+export interface KodonToastAction {
+  label: string;
+  /**
+   * The toast closes after this, unless this gives it something new to show. A “Retry” can
+   * turn its error into a loading toast with the same id.
+   */
+  onClick: () => void;
+}
+
 /** What a toast shows. KodonToast replaces it when a toast is updated by id. */
 export interface KodonToastState {
   message: string;
@@ -32,6 +43,9 @@ export interface KodonToastState {
   count: number;
   /** Progress from 0 to 1 for the bar along the bottom; undefined hides it. */
   progress?: Signal<number | undefined>;
+  action?: KodonToastAction;
+  /** Its action is an undo, which runs out along with the toast. */
+  undoable?: boolean;
 }
 
 /** What KodonToast gives a toast when it makes one. */
@@ -63,6 +77,9 @@ const EXIT = 400;
 /** The longest setTimeout can wait, about 24 days. Anything over that, like Infinity, fires at once. */
 const LONGEST = 2 ** 31 - 1;
 
+/** How long a toast has to be in view before it counts as seen, in ms. */
+const SEEN = 1000;
+
 /**
  * Toast component following Sonner-style animations.
  * Uses CSS transitions instead of keyframes for smooth interruption/retargeting.
@@ -82,6 +99,7 @@ const LONGEST = 2 ** 31 - 1;
     '[attr.data-visible]': 'ahead().length < config.maxToasts',
     '[attr.data-expanded]': 'stack.expanded()',
     '[attr.data-swiping]': 'swiping()',
+    '[attr.data-paused]': '(context.state().undoable && !counting()) || null',
     '[style.z-index]': '-ahead().length',
     '[style.--kodon-gap.px]': 'config.gap',
     '[style.--kodon-behind]': 'ahead().length',
@@ -150,6 +168,17 @@ const LONGEST = 2 ** 31 - 1;
           <span class="kodon-toast-count" [attr.aria-label]="count + ' times'">×{{ count }}</span>
         }
       }
+      @if (s.action; as action) {
+        <button type="button" class="kodon-toast-action" (click)="act(action)">
+          @if (s.undoable) {
+            <!-- The time left to undo. Keyed on the state, so each update fills it up again. -->
+            @for (state of [s]; track state) {
+              <span class="kodon-toast-time" [style.--kodon-time.ms]="state.duration"></span>
+            }
+          }
+          {{ action.label }}
+        </button>
+      }
       <button
         type="button"
         class="kodon-toast-close"
@@ -183,9 +212,9 @@ const LONGEST = 2 ** 31 - 1;
       }
     </div>
   `,
-  // Two files, because Angular limits the size of each. New apps warn at 4 kB, and the build
+  // Three files, because Angular limits the size of each. New apps warn at 4 kB, and the build
   // fails at 8 kB, or at 4 kB in projects that began with an older Angular.
-  styleUrls: ['./_toast-visuals.scss', './toast.component.scss'],
+  styleUrls: ['./_toast-colors.scss', './_toast-visuals.scss', './toast.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class KodonToastComponent implements OnDestroy {
@@ -195,6 +224,7 @@ export class KodonToastComponent implements OnDestroy {
   protected readonly config = inject(KODON_TOAST_CONFIG);
   private readonly _stacks = inject(KodonToastStacks);
   private readonly _document = inject(DOCUMENT);
+  private readonly _zone = inject(NgZone);
   private readonly _listeners = new AbortController();
 
   /** @internal Its full height, though a folded stack draws it at the front toast's. */
@@ -235,6 +265,9 @@ export class KodonToastComponent implements OnDestroy {
 
   /** Set once the toast has been updated in place, so only swaps animate, not the first render. */
   protected readonly updated = signal(false);
+
+  /** Whether its time is running down, for the button of an undo to run out with it. */
+  protected readonly counting = signal(false);
 
   /** Milliseconds left on screen, and the moment they started to run down. */
   private _left = this.context.state().duration;
@@ -291,6 +324,13 @@ export class KodonToastComponent implements OnDestroy {
     this._leave(exit);
   }
 
+  protected act(action: KodonToastAction): void {
+    if (this.leaving()) return;
+    const state = this.context.state();
+    this._zone.run(() => action.onClick());
+    if (this.context.state() === state) this.dismiss('pop');
+  }
+
   /**
    * @internal Called by KodonToast after it replaces the state. The countdown starts over, and
    * a grouped toast gives a small bump so a repeat doesn't go unnoticed.
@@ -322,8 +362,18 @@ export class KodonToastComponent implements OnDestroy {
       this._timeout = undefined;
       this._left -= now - this._since;
     }
-    if (this.stack.expanded() || this.held() || this.leaving()) return;
-    if (this._document.hidden || this._left > LONGEST) return;
+
+    // More came at once than fit, so nobody has seen this one yet. It waits for its turn.
+    const { duration, undoable } = this.context.state();
+    const isUnseen = this.ahead().length >= this.config.maxToasts && this._left > duration - SEEN;
+    const isWaiting = isUnseen || this.stack.expanded() || this.held();
+    // What you can undo is something you did yourself, and it isn't done until the toast
+    // closes. That can't wait for you to come back to the tab.
+    const isPaused = this._document.hidden ? !undoable : isWaiting;
+
+    const isCounting = !isPaused && !this.leaving() && this._left <= LONGEST;
+    this.counting.set(isCounting);
+    if (!isCounting) return;
     this._since = now;
     this._timeout = setTimeout(() => this.dismiss(), this._left);
   }

@@ -1,5 +1,3 @@
-@use '../../src/lib/toast-visuals';
-
 // =============================================================================
 // DESIGN SYSTEM
 // =============================================================================
@@ -21,15 +19,15 @@
 
   --font-smoothing: antialiased;
 
-  // Light mode colors (default)
-  --color-bg: hsl(0 0% 98%);
-  --color-text: hsl(0 0% 4%);
-  --color-text-secondary: hsl(0 0% 44%);
-  --color-text-link: hsl(0 0% 60%);
-  --color-hover: hsl(0 0% 4% / 0.06);
-  --color-border: hsl(0 0% 4% / 0.1);
-  --color-backdrop: hsl(0 0% 98% / 0.1);
-  --color-backdrop-closing: hsl(0 0% 98% / 0);
+  // Light or dark as the system is, until the switch at the top says otherwise. The toasts
+  // follow this too.
+  color-scheme: light dark;
+  --color-bg: light-dark(hsl(0 0% 98%), hsl(0 0% 4%));
+  --color-text: light-dark(hsl(0 0% 4%), hsl(0 0% 98%));
+  --color-text-secondary: light-dark(hsl(0 0% 44%), hsl(0 0% 63%));
+  --color-text-link: light-dark(hsl(0 0% 60%), hsl(0 0% 45%));
+  --color-hover: light-dark(hsl(0 0% 4% / 0.06), hsl(0 0% 98% / 0.08));
+  --color-border: light-dark(hsl(0 0% 4% / 0.1), hsl(0 0% 98% / 0.12));
 
   // Animation durations
   --duration-micro: 50ms;
@@ -83,15 +81,6 @@
     1.004 78%,
     1
   );
-}
-
-[data-theme='dark'] {
-  --color-bg: hsl(0 0% 4%);
-  --color-text: hsl(0 0% 98%);
-  --color-text-secondary: hsl(0 0% 63%);
-  --color-text-link: hsl(0 0% 80%);
-  --color-hover: hsl(0 0% 98% / 0.08);
-  --color-border: hsl(0 0% 98% / 0.12);
 }
 
 // =============================================================================

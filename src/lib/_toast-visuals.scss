@@ -1,14 +1,12 @@
 /**
- * Kodon Toast - Visual styling (colors, icons, typography, variants)
- * Every color is a variable with its default beside it. Set the variable on :root, or under
- * a theme class on <html>, to change it. One declared on :host in here would always win,
- * because a toast's own value beats an inherited one.
+ * Kodon Toast - Visual styling (icon, typography, buttons, count, progress)
+ * Most things in here are drawn in currentColor, so they suit every variant, light and dark.
+ * The colors themselves are in _toast-colors.scss.
  */
 
 .kodon-toast-icon {
   flex-shrink: 0;
   display: flex;
-  color: var(--kodon-icon);
 }
 
 .kodon-toast-message {
@@ -20,35 +18,22 @@
   pointer-events: none;
 }
 
+.kodon-toast-action,
 .kodon-toast-close {
   position: relative;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
   border: none;
   border-radius: 6px;
-  background: transparent;
   color: inherit;
-  opacity: 0.6;
   cursor: pointer;
+  isolation: isolate;
 
-  // Drawn at 24px, but it takes presses across 44px.
+  // × is drawn at 24px, but it takes presses across 44px. The action is as tall, and no wider
+  // than it looks, so that they don't overlap.
   &::before {
     content: '';
     position: absolute;
     inset: -10px;
-  }
-
-  // A phone would leave the × that moves in under your finger looking hovered.
-  @media (hover: hover) {
-    &:hover {
-      opacity: 1;
-      background-color: var(--kodon-toast-close-hover-bg, rgba(0, 0, 0, 0.08));
-    }
   }
 
   &:focus-visible {
@@ -58,49 +43,77 @@
   }
 }
 
-// Each variant's colors, used by the rules below.
-:host[data-variant='error'] {
-  --kodon-bg: var(--kodon-toast-error-bg, hsl(0 84% 97%));
-  --kodon-border: var(--kodon-toast-error-border, hsl(0 84% 88%));
-  --kodon-text: var(--kodon-toast-error-text, hsl(0 84% 28%));
-  --kodon-icon: var(--kodon-toast-error-icon, hsl(0 84% 50%));
-}
-
-:host[data-variant='success'] {
-  --kodon-bg: var(--kodon-toast-success-bg, hsl(142 76% 96%));
-  --kodon-border: var(--kodon-toast-success-border, hsl(142 76% 82%));
-  --kodon-text: var(--kodon-toast-success-text, hsl(142 76% 18%));
-  --kodon-icon: var(--kodon-toast-success-icon, hsl(142 76% 36%));
-}
-
-:host[data-variant='warning'] {
-  --kodon-bg: var(--kodon-toast-warning-bg, hsl(38 92% 96%));
-  --kodon-border: var(--kodon-toast-warning-border, hsl(38 92% 78%));
-  --kodon-text: var(--kodon-toast-warning-text, hsl(38 92% 22%));
-  --kodon-icon: var(--kodon-toast-warning-icon, hsl(38 92% 42%));
-}
-
-:host[data-variant='info'] {
-  --kodon-bg: var(--kodon-toast-info-bg, hsl(217 91% 97%));
-  --kodon-border: var(--kodon-toast-info-border, hsl(217 91% 84%));
-  --kodon-text: var(--kodon-toast-info-text, hsl(217 91% 26%));
-  --kodon-icon: var(--kodon-toast-info-icon, hsl(217 91% 52%));
-}
-
-:host[data-variant='loading'] {
-  --kodon-bg: var(--kodon-toast-loading-bg, hsl(0 0% 100%));
-  --kodon-border: var(--kodon-toast-loading-border, hsl(0 0% 89%));
-  --kodon-text: var(--kodon-toast-loading-text, hsl(0 0% 15%));
-  --kodon-icon: var(--kodon-toast-loading-icon, hsl(0 0% 45%));
-}
-
-// Not before the variant is set: the border would start out black and fade to its color.
-:host[data-variant] .kodon-toast-content {
-  color: var(--kodon-text);
+.kodon-toast-action {
+  padding: 3px 10px;
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
 
   &::before {
-    background-color: var(--kodon-bg);
-    border-color: var(--kodon-border);
+    inset: -10px 0;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: color-mix(in srgb, currentColor 20%, transparent);
+    }
+  }
+
+  &:active {
+    scale: 0.97;
+  }
+}
+
+// What's left of the time to undo: the button starts out full, and runs out from the right.
+.kodon-toast-time {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+    transform-origin: left;
+    animation: kodon-toast-run-out var(--kodon-time) linear forwards;
+  }
+
+  :host[data-paused] &::after {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+@keyframes kodon-toast-run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.kodon-toast-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  opacity: 0.6;
+
+  // A phone would leave the × that moves in under your finger looking hovered.
+  @media (hover: hover) {
+    &:hover {
+      opacity: 1;
+      background-color: var(--kodon-toast-close-hover-bg, color-mix(in srgb, currentColor 8%, transparent));
+    }
   }
 }
 

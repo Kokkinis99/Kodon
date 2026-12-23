@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 - 2026-12-23
+
+- A toast leaves after a 45px swipe. It used to take 100px unless you flicked it, and under a toast at the bottom of a phone there isn't that much room. Pass `swipeThreshold` to `provideKodonToast()` for another distance.
+- A quick flick the wrong way no longer dismisses a toast. It used to fly off, even upwards from the bottom of the screen.
+- Pulling a toast back cancels the swipe. If you'd been quick, it used to leave anyway.
+
+To update, run `ng add kodon`, or copy `toast.component.ts` and `provide-toast.ts` again. The other files haven't changed.
+
 ## 0.6.0 - 2026-12-17
 
 - `toast.undo()`, for deletes people can take back. The real delete waits until the toast has closed, and Undo or Ctrl+Z cancels it. The button runs out along with the time. Deletes with the same message share one toast, and if one fails, it's put back.

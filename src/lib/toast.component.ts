@@ -398,6 +398,10 @@ export class KodonToastComponent implements OnDestroy {
     let last = press;
     let speed = 0; // pixels per ms
 
+    /** Whether going this far along the axis is toward an edge the toast can leave by. */
+    const isWayOut = (moved: number) =>
+      directions.includes(axis === 'x' ? (moved > 0 ? 'right' : 'left') : moved > 0 ? 'bottom' : 'top');
+
     const letGo = () => {
       this._press?.abort();
       this.held.set(false);
@@ -430,19 +434,21 @@ export class KodonToastComponent implements OnDestroy {
 
       // It resists being dragged any other way than off the screen.
       const moved = axis === 'x' ? x : y;
-      const direction = axis === 'x' ? (moved > 0 ? 'right' : 'left') : moved > 0 ? 'bottom' : 'top';
-      const distance = directions.includes(direction) ? moved : moved / (1.5 + Math.abs(moved) / 20);
+      const distance = isWayOut(moved) ? moved : moved / (1.5 + Math.abs(moved) / 20);
       this.swipe.set(axis === 'x' ? { x: distance, y: 0 } : { x: 0, y: distance });
     };
 
     const onUp = (event: PointerEvent) => {
       if (event.pointerId !== press.pointerId) return;
       const moved = this.swipe().x + this.swipe().y; // one of them is always 0
-      const isFast = Math.abs(moved) / (event.timeStamp - press.timeStamp) > 0.11;
-      if (!axis || (Math.abs(moved) < this.config.swipeThreshold && !isFast)) return springBack();
+      const sign = Math.sign(moved);
+      // It leaves if it was dragged far enough, or thrown: quick, and still on its way out
+      // when it was let go.
+      const isFar = Math.abs(moved) >= this.config.swipeThreshold;
+      const isThrown = Math.abs(moved) / (event.timeStamp - press.timeStamp) > 0.11 && sign * speed > 0;
+      if (!axis || !isWayOut(moved) || !(isFar || isThrown)) return springBack();
 
       letGo();
-      const sign = Math.sign(moved);
       const stopped = event.timeStamp - last.timeStamp > 80; // held still, then let go
       // The easing starts out at 1.84 times its average speed, so going this far in the 250 ms
       // it takes means it starts at the speed it already had.

@@ -55,8 +55,9 @@ export interface KodonToastConfig {
   gap?: number;
 
   /**
-   * Distance in pixels required to dismiss via swipe.
-   * @default 100
+   * How far a toast has to be dragged before letting go dismisses it, in pixels. A quick
+   * flick can be shorter.
+   * @default 45
    */
   swipeThreshold?: number;
 
@@ -85,7 +86,7 @@ function withDefaults(config: KodonToastConfig): Required<KodonToastConfig> {
     duration: config.duration ?? 5000,
     maxToasts: config.maxToasts ?? 3,
     gap: config.gap ?? 14,
-    swipeThreshold: config.swipeThreshold ?? 100,
+    swipeThreshold: config.swipeThreshold ?? 45,
     groupDuplicates: config.groupDuplicates ?? true,
     bell: config.bell ?? false
   };

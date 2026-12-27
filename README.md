@@ -215,7 +215,7 @@ provideKodonToast({
   duration: 5000,          // auto-dismiss time in ms
   maxToasts: 3,            // max visible at once
   gap: 14,                 // gap between expanded toasts (px)
-  swipeThreshold: 100,     // swipe distance before dismiss (px)
+  swipeThreshold: 45,      // how far to drag a toast before it leaves (px)
   groupDuplicates: true,   // collapse identical toasts into one with a count
   bell: false              // ring when a toast arrives in a hidden tab
 })
@@ -223,7 +223,7 @@ provideKodonToast({
 
 Top placements mirror bottom ones: toasts drop in from above and the stack peeks downward.
 
-Swipe directions are auto-calculated from placement: toasts swipe toward the edges they sit against (`bottom-end` swipes down or right). Centred toasts swipe vertically toward their edge, or left and right.
+Swipe directions are auto-calculated from placement: toasts swipe toward the edges they sit against (`bottom-end` swipes down or right). Centred toasts swipe vertically toward their edge, or left and right. Drag a toast 45px that way and let go, or flick it, and it leaves.
 
 On phones, bottom toasts sit above the home indicator. For that, your viewport meta needs `viewport-fit=cover`:
 

@@ -77,6 +77,13 @@ const EXIT = 400;
 /** The longest setTimeout can wait, about 24 days. Anything over that, like Infinity, fires at once. */
 const LONGEST = 2 ** 31 - 1;
 
+/**
+ * A throw: this far at least, in px, because less is a click that slipped, and this fast
+ * while the pointer was moving, in px per ms. It still counts if the toast is let go within
+ * so many ms of the pointer coming to rest.
+ */
+const THROW = { distance: 10, speed: 0.11, patience: 300 };
+
 /** How long a toast has to be in view before it counts as seen, in ms. */
 const SEEN = 1000;
 
@@ -395,8 +402,15 @@ export class KodonToastComponent implements OnDestroy {
 
     const directions = getSwipeDirections(this.stack.placement);
     let axis: 'x' | 'y' | undefined; // set by the first movement
+    let began = 0; // when that was
+    let furthest = 0; // the most it has been out of its place
+    let heard = press.timeStamp; // when the pointer last said anything
     let last = press;
     let speed = 0; // pixels per ms
+
+    /** Whether going this far along the axis is toward an edge the toast can leave by. */
+    const isWayOut = (moved: number) =>
+      directions.includes(axis === 'x' ? (moved > 0 ? 'right' : 'left') : moved > 0 ? 'bottom' : 'top');
 
     const letGo = () => {
       this._press?.abort();
@@ -409,20 +423,20 @@ export class KodonToastComponent implements OnDestroy {
       this.swipe.set({ x: 0, y: 0 });
     };
 
-    const onMove = (event: PointerEvent) => {
-      if (event.pointerId !== press.pointerId) return;
-      // Let go without a word, because a context menu opened, for example.
-      if (event.pointerType === 'mouse' && !event.buttons) return springBack();
-      if (!canSwipe) return;
-
+    /** Moves the toast with the pointer, and keeps up with how fast that goes. */
+    const follow = (event: PointerEvent) => {
       const x = event.clientX - press.clientX;
       const y = event.clientY - press.clientY;
-      if (Math.max(Math.abs(x), Math.abs(y)) > 1) axis ??= Math.abs(x) > Math.abs(y) ? 'x' : 'y';
+      if (!axis && Math.max(Math.abs(x), Math.abs(y)) > 1) {
+        axis = Math.abs(x) > Math.abs(y) ? 'x' : 'y';
+        began = event.timeStamp;
+      }
       if (!axis) return;
 
-      // Mostly the latest movement, evened out with a little of what came before.
+      // Mostly the latest movement, evened out with a little of what came before. A pointer
+      // that says nothing for a while was at rest until just now.
       const step = axis === 'x' ? event.clientX - last.clientX : event.clientY - last.clientY;
-      const ms = event.timeStamp - last.timeStamp;
+      const ms = Math.min(event.timeStamp - last.timeStamp, 32);
       if (ms > 0) {
         speed = (0.7 * step) / ms + 0.3 * speed;
         last = event;
@@ -430,24 +444,50 @@ export class KodonToastComponent implements OnDestroy {
 
       // It resists being dragged any other way than off the screen.
       const moved = axis === 'x' ? x : y;
-      const direction = axis === 'x' ? (moved > 0 ? 'right' : 'left') : moved > 0 ? 'bottom' : 'top';
-      const distance = directions.includes(direction) ? moved : moved / (1.5 + Math.abs(moved) / 20);
+      const distance = isWayOut(moved) ? moved : moved / (1.5 + Math.abs(moved) / 20);
+      furthest = Math.max(furthest, Math.abs(distance));
       this.swipe.set(axis === 'x' ? { x: distance, y: 0 } : { x: 0, y: distance });
     };
 
     const onUp = (event: PointerEvent) => {
       if (event.pointerId !== press.pointerId) return;
       const moved = this.swipe().x + this.swipe().y; // one of them is always 0
-      const isFast = Math.abs(moved) / (event.timeStamp - press.timeStamp) > 0.11;
-      if (!axis || (Math.abs(moved) < this.config.swipeThreshold && !isFast)) return springBack();
+      const sign = Math.sign(moved);
+      const went = Math.abs(moved);
+
+      // A throw is judged by the stroke alone: how far it went in the time the pointer was
+      // moving. Counted from the press, no throw on a trackpad would be quick enough: there
+      // you press, flick, and let go a moment after your hand has stopped.
+      const stroke = last.timeStamp - began;
+      const rest = event.timeStamp - last.timeStamp;
+      const isThrown =
+        went >= THROW.distance &&
+        went > THROW.speed * stroke &&
+        rest <= THROW.patience &&
+        furthest - went <= 10; // pulled back, it stays
+      const isFar = went >= this.config.swipeThreshold;
+      if (!axis || !isWayOut(moved) || !(isFar || isThrown)) return springBack();
 
       letGo();
-      const sign = Math.sign(moved);
-      const stopped = event.timeStamp - last.timeStamp > 80; // held still, then let go
+      // Let go while it moves, it carries on at that speed. Let go at rest, it has none, unless
+      // it was thrown a moment before: then it leaves as fast as that was.
+      const pace = rest <= 80 ? sign * speed : isThrown ? went / Math.max(stroke, 16) : 0;
       // The easing starts out at 1.84 times its average speed, so going this far in the 250 ms
       // it takes means it starts at the speed it already had.
-      const reach = stopped ? 0 : (sign * speed * 250) / 1.84;
+      const reach = (pace * 250) / 1.84;
       this._leave({ axis, distance: sign * Math.min(400, Math.max(40, reach)) });
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerId !== press.pointerId) return;
+      // The button is up already. A trackpad says so with its last movement, a moment before
+      // the release itself, and that movement is still part of the swipe. After a silence, the
+      // button was let go where nothing could tell: behind a context menu, for example.
+      const isUp = event.pointerType === 'mouse' && !event.buttons;
+      if (isUp && event.timeStamp - heard > 250) return springBack();
+      heard = event.timeStamp;
+      if (canSwipe) follow(event);
+      if (isUp) onUp(event);
     };
 
     // The phone took the gesture over, for a call or a swipe of its own.

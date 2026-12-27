@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1 - 2026-12-27
+
+- A quick flick on a trackpad dismisses a toast. Many did nothing: a trackpad often reports the button as up with its last movement, a moment before the release, and Kōdon took that for a press that had been called off.
+- A flick is judged by itself, by how far the toast went while the pointer was moving. The pause between pressing and moving no longer counts against it, so a short, hard flick is enough. It has to go 10px, because less is a click that slipped. The harder the flick, the further the toast flies.
+- A toast leaves after a 45px swipe, however slow. It used to take 100px, and under a toast at the bottom of a phone there isn't that much room. Pass `swipeThreshold` to `provideKodonToast()` for another distance.
+- A flick the wrong way no longer dismisses a toast. It used to fly off, even upwards from the bottom of the screen.
+- Pulling a toast back cancels the swipe. If you'd been quick, it used to leave anyway.
+
+To update, run `ng add kodon`, or copy `toast.component.ts` and `provide-toast.ts` again. The other files haven't changed.
+
 ## 0.6.0 - 2026-12-17
 
 - `toast.undo()`, for deletes people can take back. The real delete waits until the toast has closed, and Undo or Ctrl+Z cancels it. The button runs out along with the time. Deletes with the same message share one toast, and if one fails, it's put back.
